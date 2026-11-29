@@ -1,0 +1,180 @@
+{
+ "sym": "QQQ",
+ "tf": "Weekly",
+ "nbars": 157,
+ "vp_bars": 157,
+ "vp_label": "chart window (3 yr)",
+ "bias": "BULLISH",
+ "badge": "BULLISH · PENDING",
+ "pattern": "Tweezer bottom + hammer (not confirmed)",
+ "trigger": 657.53,
+ "trig_from_date": "2026-11-16",
+ "av_anchor": "2026-03-30",
+ "av_label": "AVWAP 2026 low (Mar 30)",
+ "av_leg": "AVWAP (2026 low)",
+ "av_desc": "2026 low Mar 30",
+ "gap_near": false,
+ "retest": false,
+ "htf_ok": false,
+ "why": "Two weekly lows $1.51 apart (606.23, 607.74), the second a hammer closing near its high, at support tested 4 times since Dec 2025. Confirms on a weekly close above 657.53. Still below the 20 and 50-week SMAs.",
+ "trigger_txt": "Weekly close above $657.53 (hammer high)",
+ "inval_txt": "Weekly close below $606.23",
+ "target_txt": "$661.14, then $700.00",
+ "bigbar": "Wk of Nov 16: 350.6M, 1.8× avg",
+ "vol_note": "",
+ "callout": {
+  "at": [
+   "2026-11-16",
+   606.23
+  ],
+  "dx": -0.9,
+  "box": [
+   "2026-01-26",
+   420
+  ],
+  "conn": "arc3,rad=0",
+  "lines": [
+   "Tweezer bottom + hammer (not confirmed)",
+   "Why: weekly lows 606.23 and 607.74, $1.51 apart",
+   "Wk of Nov 23: open 655.98, low 607.74, close 650.99",
+   "Lower wick 43.3 = about 9x the 5.0 body (hammer)",
+   "Confirms on a weekly close above 657.53"
+  ]
+ },
+ "levels": [
+  {
+   "id": "R3",
+   "kind": "R",
+   "price": 700.0,
+   "lo": 700.0,
+   "hi": 704.66,
+   "reason": "Aug-Oct floor: weekly lows 702.7, 704.7, 700.0, 701.2 (wks of Aug 24, Aug 31, Sep 14, Oct 19), broke wk of Oct 26. The retest was rejected wk of Nov 2 (701.5).",
+   "short": "Aug-Oct floor (4 weekly lows) broke; Nov 2 wk retest failed",
+   "marks": [
+    [
+     "2026-08-24",
+     "up"
+    ],
+    [
+     "2026-08-31",
+     "up"
+    ],
+    [
+     "2026-09-14",
+     "up"
+    ],
+    [
+     "2026-10-19",
+     "up"
+    ],
+    [
+     "2026-11-02",
+     "down"
+    ]
+   ]
+  },
+  {
+   "id": "R2",
+   "kind": "R",
+   "price": 670.7,
+   "lo": 670.7,
+   "hi": 670.7,
+   "reason": "50-week SMA. QQQ closed below it 3 of the last 4 weeks (wks of Nov 2, 16, 23).",
+   "short": "50-week SMA; closed below it 3 of the last 4 weeks",
+   "marks": []
+  },
+  {
+   "id": "R1",
+   "kind": "R",
+   "price": 661.14,
+   "lo": 661.14,
+   "hi": 661.14,
+   "reason": "Jul 29 swing low, lost wk of Nov 2 and again wk of Nov 16. Last week's high (657.5) stopped just under it. Old support, now resistance.",
+   "short": "Jul 29 swing low lost; last week stalled under it",
+   "marks": [
+    [
+     "2026-07-27",
+     "up"
+    ]
+   ]
+  },
+  {
+   "id": "S1",
+   "kind": "S",
+   "price": 636.6,
+   "lo": 631.15,
+   "hi": 637.01,
+   "reason": "Oct 2025 and Jan 2026 highs (637.0, 636.6): old resistance, broken Apr 2026, now support. Daily lows Nov 24 and Nov 27 held 631-637.",
+   "short": "Oct 2025 + Jan 2026 highs turned support",
+   "marks": [
+    [
+     "2025-10-27",
+     "down"
+    ],
+    [
+     "2026-01-26",
+     "down"
+    ]
+   ]
+  },
+  {
+   "id": "S2",
+   "kind": "S",
+   "price": 606.23,
+   "lo": 606.23,
+   "hi": 610.15,
+   "reason": "Tested 4 times: wks of Dec 29 (610.2), Jan 19 (607.1), Apr 13 (608.1), Nov 16 (606.2), plus last week 607.7. On the 3-year volume shelf (595-620, POC 614).",
+   "short": "4 weekly tests since Dec 2025 + last week; 3-yr volume shelf",
+   "marks": [
+    [
+     "2025-12-29",
+     "up"
+    ],
+    [
+     "2026-01-19",
+     "up"
+    ],
+    [
+     "2026-04-13",
+     "up"
+    ],
+    [
+     "2026-11-16",
+     "up"
+    ],
+    [
+     "2026-11-23",
+     "up"
+    ]
+   ]
+  },
+  {
+   "id": "S3",
+   "kind": "S",
+   "price": 591.33,
+   "lo": 591.33,
+   "hi": 594.76,
+   "reason": "Feb-Mar 2026 floor: weekly lows 594.8, 593.3, 591.9, 591.3. Broke in mid-March, reclaimed with the Apr 8 gap up.",
+   "short": "Feb-Mar 2026 floor (4 weekly lows 591-595)",
+   "marks": [
+    [
+     "2026-02-02",
+     "up"
+    ],
+    [
+     "2026-02-16",
+     "up"
+    ],
+    [
+     "2026-03-02",
+     "up"
+    ],
+    [
+     "2026-03-09",
+     "up"
+    ]
+   ]
+  }
+ ],
+ "asof": "2026-11-27"
+}

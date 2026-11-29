@@ -1,0 +1,223 @@
+{
+ "sym": "SPY",
+ "tf": "Weekly",
+ "nbars": 157,
+ "vp_bars": 157,
+ "vp_label": "chart window (3 yr)",
+ "bias": "BULLISH",
+ "badge": "BULLISH · PENDING",
+ "pattern": "Hammer at the 50-week SMA (not confirmed)",
+ "trigger": 729.15,
+ "trig_from_date": "2026-11-16",
+ "av_anchor": "2026-03-30",
+ "av_label": "AVWAP 2026 low (Mar 30)",
+ "av_leg": "AVWAP (2026 low)",
+ "av_desc": "2026 low Mar 30",
+ "gap_near": false,
+ "retest": false,
+ "htf_ok": false,
+ "why": "Last week left a hammer: low 695.45, close 728.32 near the high, back above the 50-week SMA it lost the week before. Confirms on a weekly close above 729.15. Monthly close is still under its 10-month average.",
+ "trigger_txt": "Weekly close above $729.15 (hammer high)",
+ "inval_txt": "Weekly close below $695.45 (hammer low)",
+ "target_txt": "$749.60, then $781.62 (all-time high)",
+ "bigbar": "Wk of Nov 16: 420.8M, 1.9× avg",
+ "vol_note": "",
+ "callout": {
+  "at": [
+   "2026-11-23",
+   695.45
+  ],
+  "dx": -0.9,
+  "box": [
+   "2025-12-29",
+   496
+  ],
+  "conn": "arc3,rad=0",
+  "lines": [
+   "Hammer at the 50-week SMA (not confirmed)",
+   "Why: wk of Nov 23 opened 724.33, low 695.45,",
+   "closed 728.32, just 0.83 under the high",
+   "Lower wick 28.9 = about 7x the 4.0 body",
+   "Confirms on a weekly close above 729.15"
+  ]
+ },
+ "levels": [
+  {
+   "id": "R3",
+   "kind": "R",
+   "price": 781.62,
+   "lo": 775.14,
+   "hi": 781.62,
+   "reason": "All-time high (Oct 6). Six swing highs between 775 and 782 from Aug to Nov: Aug 5, Aug 13, Aug 28, Sep 22, Oct 6, Nov 4.",
+   "short": "All-time high; 6 swing highs 775-782 Aug-Nov",
+   "marks": [
+    [
+     "2026-08-03",
+     "down"
+    ],
+    [
+     "2026-08-10",
+     "down"
+    ],
+    [
+     "2026-08-24",
+     "down"
+    ],
+    [
+     "2026-09-21",
+     "down"
+    ],
+    [
+     "2026-10-05",
+     "down"
+    ],
+    [
+     "2026-11-02",
+     "down"
+    ]
+   ]
+  },
+  {
+   "id": "R2",
+   "kind": "R",
+   "price": 749.6,
+   "lo": 749.53,
+   "hi": 752.14,
+   "reason": "Flip level: weekly highs stopped here wks of May 11, Jun 22, Jul 20; held as the Sep 16 low (749.60); rejected again wk of Nov 16 (749.8).",
+   "short": "Flip level: 3 weekly caps, Sep 16 low, Nov 16 cap",
+   "marks": [
+    [
+     "2026-05-11",
+     "down"
+    ],
+    [
+     "2026-06-22",
+     "down"
+    ],
+    [
+     "2026-07-20",
+     "down"
+    ],
+    [
+     "2026-11-16",
+     "down"
+    ],
+    [
+     "2026-09-14",
+     "up"
+    ]
+   ]
+  },
+  {
+   "id": "R1",
+   "kind": "R",
+   "price": 729.15,
+   "lo": 729.1,
+   "hi": 734.58,
+   "reason": "Jul 29 swing low (729.1) and Nov 5-6 lows (732.7-734.6), lost wk of Nov 16. Last week's high stopped at 729.15. Old support, now resistance.",
+   "short": "Jul 29 + Nov 5 lows lost; last week stalled at 729.15",
+   "marks": [
+    [
+     "2026-07-27",
+     "up"
+    ],
+    [
+     "2026-11-23",
+     "down"
+    ]
+   ]
+  },
+  {
+   "id": "S1",
+   "kind": "S",
+   "price": 724.32,
+   "lo": 724.32,
+   "hi": 724.32,
+   "reason": "50-week SMA. Lost on the wk of Nov 16 close (689.8), reclaimed on last week's close (728.3).",
+   "short": "50-week SMA; lost wk of Nov 16, reclaimed last week",
+   "marks": []
+  },
+  {
+   "id": "S2",
+   "kind": "S",
+   "price": 716.58,
+   "lo": 714.99,
+   "hi": 716.58,
+   "reason": "Jun 26 swing low (wk of Jun 22), with the wk of May 4 low (715.0) just under it. Held until the wk of Nov 16.",
+   "short": "Jun 26 swing low + May 4 wk low; held until Nov 16 wk",
+   "marks": [
+    [
+     "2026-06-22",
+     "up"
+    ],
+    [
+     "2026-05-04",
+     "up"
+    ]
+   ]
+  },
+  {
+   "id": "S3",
+   "kind": "S",
+   "price": 695.45,
+   "lo": 686.75,
+   "hi": 697.84,
+   "reason": "Old resistance: weekly highs topped here wks of Oct 27, 2025 (689.7) and Jan 26, 2026 (697.8). Lows of wks of Nov 16 (686.8) and Nov 23 (695.5) held, on the 3-year volume POC (686).",
+   "short": "Old range top; Nov 16/23 wk lows held; 3-yr volume POC",
+   "marks": [
+    [
+     "2025-10-27",
+     "down"
+    ],
+    [
+     "2026-01-26",
+     "down"
+    ],
+    [
+     "2026-11-16",
+     "up"
+    ],
+    [
+     "2026-11-23",
+     "up"
+    ]
+   ]
+  },
+  {
+   "id": "S4",
+   "kind": "S",
+   "price": 650.85,
+   "lo": 650.85,
+   "hi": 654.3,
+   "reason": "Five weekly lows from Sep to Nov 2025 (654.3, 654.4, 652.8, 653.2, 650.9) and the wk of Apr 6, 2026 low (651.1): 6 weekly tests.",
+   "short": "5 weekly lows Sep-Nov 2025 + Apr 2026: 6 weekly tests",
+   "marks": [
+    [
+     "2025-09-15",
+     "up"
+    ],
+    [
+     "2025-09-22",
+     "up"
+    ],
+    [
+     "2025-10-06",
+     "up"
+    ],
+    [
+     "2025-10-13",
+     "up"
+    ],
+    [
+     "2025-11-17",
+     "up"
+    ],
+    [
+     "2026-04-06",
+     "up"
+    ]
+   ]
+  }
+ ],
+ "asof": "2026-11-27"
+}

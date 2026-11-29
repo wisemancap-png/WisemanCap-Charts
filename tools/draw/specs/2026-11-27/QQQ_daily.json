@@ -1,0 +1,188 @@
+{
+ "sym": "QQQ",
+ "tf": "Daily",
+ "nbars": 313,
+ "vp_bars": 313,
+ "vp_label": "chart window (15 mo)",
+ "bias": "BULLISH",
+ "badge": "BULLISH · PENDING",
+ "pattern": "Double bottom 606 / 608 (not triggered)",
+ "trigger": 657.53,
+ "trig_from_date": "2026-11-20",
+ "av_anchor": "2026-10-06",
+ "av_label": "AVWAP Oct 6 high",
+ "av_leg": "AVWAP (Oct 6 high)",
+ "av_desc": "Oct 6 high",
+ "gap_near": false,
+ "retest": false,
+ "htf_ok": false,
+ "why": "Two lows 4 days apart (Nov 20 606.23, Nov 25 607.74) with a 657.53 peak between. Triggers on a close above 657.53. Still below the 20, 50 and 200-day, so this is a bounce setup inside a downtrend.",
+ "trigger_txt": "Close above $657.53 (neckline)",
+ "inval_txt": "Close below $606.23 (Nov 20 low)",
+ "target_txt": "$708.83 measured move (near 50-day $705.7)",
+ "bigbar": "Nov 20: 134.8M, 2.6× avg (climax low)",
+ "vol_note": " (half-day)",
+ "callout": {
+  "at": [
+   "2026-11-20",
+   606.23
+  ],
+  "dx": -0.6,
+  "box": [
+   "2026-06-15",
+   596
+  ],
+  "conn": "arc3,rad=0",
+  "lines": [
+   "Double bottom (not triggered)",
+   "Why: two lows at the same level, Nov 20 (606.23)",
+   "and Nov 25 (607.74), only $1.51 apart",
+   "Nov 23 high 657.53 between them is the neckline",
+   "Triggers above 657.53; target 708.83"
+  ]
+ },
+ "levels": [
+  {
+   "id": "R3",
+   "kind": "R",
+   "price": 683.69,
+   "lo": 683.1,
+   "hi": 688.75,
+   "reason": "200-day SMA (683.7) and AVWAP from the Oct 6 high (683.1) meet here. Jun 9 and Jul 17 lows (686.4, 686.8) held here, so old support. Closed above it Nov 4 and Nov 11-12 but failed both times; the Nov 13 high (688.8) was rejected.",
+   "short": "200-day SMA + AVWAP; Jun/Jul lows held; Nov 13 high rejected",
+   "marks": [
+    [
+     "2026-06-09",
+     "up"
+    ],
+    [
+     "2026-07-17",
+     "up"
+    ],
+    [
+     "2026-11-13",
+     "down"
+    ]
+   ]
+  },
+  {
+   "id": "R2",
+   "kind": "R",
+   "price": 663.51,
+   "lo": 661.14,
+   "hi": 664.52,
+   "reason": "20-day SMA (663.5). Nov 6 and Nov 17 highs (664.5, 663.4) rejected; Jul 29 swing low 661.1 broke Nov 5, so old support, now resistance.",
+   "short": "20-day SMA; Nov 6/17 highs rejected; Jul 29 low flipped",
+   "marks": [
+    [
+     "2026-11-06",
+     "down"
+    ],
+    [
+     "2026-11-17",
+     "down"
+    ],
+    [
+     "2026-07-29",
+     "up"
+    ]
+   ]
+  },
+  {
+   "id": "R1",
+   "kind": "R",
+   "price": 657.53,
+   "lo": 657.53,
+   "hi": 657.53,
+   "reason": "Nov 23 high: the peak between the two November lows, so it is the double-bottom neckline. Price turned down there the same day.",
+   "short": "Nov 23 high = double-bottom neckline",
+   "marks": [
+    [
+     "2026-11-23",
+     "down"
+    ]
+   ]
+  },
+  {
+   "id": "S1",
+   "kind": "S",
+   "price": 647.05,
+   "lo": 644.34,
+   "hi": 647.05,
+   "reason": "Nov 5 swing low (647.05) held on Nov 17 (646.6). Lost on the Nov 19 close, reclaimed by the Friday close (650.99).",
+   "short": "Nov 5 low, held Nov 17; reclaimed Nov 27",
+   "marks": [
+    [
+     "2026-11-05",
+     "up"
+    ],
+    [
+     "2026-11-17",
+     "up"
+    ]
+   ]
+  },
+  {
+   "id": "S2",
+   "kind": "S",
+   "price": 636.6,
+   "lo": 631.15,
+   "hi": 637.01,
+   "reason": "Oct 29 and Nov 3, 2025 highs (637.0, 635.8) and the Jan 28, 2026 high (636.6): old resistance, now support. Nov 24 low 631.2 and Nov 27 low 636.7 held here.",
+   "short": "Oct-Nov 2025 + Jan 2026 highs turned support; held Nov 24/27",
+   "marks": [
+    [
+     "2026-11-24",
+     "up"
+    ],
+    [
+     "2026-11-27",
+     "up"
+    ],
+    [
+     "2025-10-29",
+     "down"
+    ],
+    [
+     "2025-11-03",
+     "down"
+    ],
+    [
+     "2026-01-28",
+     "down"
+    ]
+   ]
+  },
+  {
+   "id": "S3",
+   "kind": "S",
+   "price": 606.23,
+   "lo": 606.23,
+   "hi": 608.11,
+   "reason": "Double-bottom lows Nov 20 (606.2) and Nov 25 (607.7). Crossed many times Oct 2025-Apr 2026 (biggest volume shelf, 599-613); held Jan 20 and Apr 13, capped the Mar 17 high (605.9).",
+   "short": "Nov 20/25 double bottom on the volume shelf; POC 602",
+   "marks": [
+    [
+     "2026-11-20",
+     "up"
+    ],
+    [
+     "2026-11-25",
+     "up"
+    ],
+    [
+     "2026-01-20",
+     "up"
+    ],
+    [
+     "2026-04-13",
+     "up"
+    ],
+    [
+     "2026-03-17",
+     "down"
+    ]
+   ]
+  }
+ ]
+}

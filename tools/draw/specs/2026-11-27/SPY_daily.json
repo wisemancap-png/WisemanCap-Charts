@@ -1,0 +1,259 @@
+{
+ "sym": "SPY",
+ "tf": "Daily",
+ "nbars": 313,
+ "vp_bars": 313,
+ "vp_label": "chart window (15 mo)",
+ "bias": "BEARISH",
+ "badge": "BEARISH",
+ "pattern": "Back-test of broken 200-day",
+ "trigger": 716.58,
+ "trig_from_date": "2026-06-26",
+ "av_anchor": "2026-03-30",
+ "av_label": "AVWAP 2026 low (Mar 30)",
+ "av_leg": "AVWAP (2026 low)",
+ "av_desc": "2026 low Mar 30",
+ "gap_near": true,
+ "retest": true,
+ "htf_ok": true,
+ "why": "Lost the 200-day Nov 18 and the Nov 5 low (732.7); the Nov 23-27 bounce stalled at the Jul 29 low (729.1), just under the 200-day. Bearish while below 735.1; breaks down on a close under 716.6.",
+ "trigger_txt": "Close below $716.58 (Jun 26 low)",
+ "inval_txt": "Close above $735.06 (Nov 18 retest high)",
+ "target_txt": "$695.45, then $686.75",
+ "bigbar": "Nov 20: 151.4M, 2.9× avg (climax low)",
+ "vol_note": " (half-day)",
+ "callout": {
+  "at": [
+   "2026-11-20",
+   686.75
+  ],
+  "dx": -0.6,
+  "box": [
+   "2026-06-15",
+   674
+  ],
+  "conn": "arc3,rad=0",
+  "lines": [
+   "Back-test of broken 200-day",
+   "Why: lost the 200-day (now 733.34) and Nov 5 low (732.71)",
+   "on Nov 17-18, then bounced and stalled at 729.15",
+   "Old support is now acting as resistance",
+   "Bearish below 716.58; void above 735.06"
+  ]
+ },
+ "levels": [
+  {
+   "id": "R4",
+   "kind": "R",
+   "price": 749.6,
+   "lo": 748.73,
+   "hi": 752.82,
+   "reason": "Flip level: price crossed it often May-Jul, and the 9 marked highs turned down here. Held the Sep 16 (749.60) and Oct 30 (750.4) lows. Lost Nov 5, regained Nov 9, lost again on the Nov 16 gap down (high 749.8).",
+   "short": "Flip level: 9 caps May-Jul, Sep 16 + Oct 30 lows, Nov 16 cap",
+   "marks": [
+    [
+     "2026-05-14",
+     "down"
+    ],
+    [
+     "2026-05-22",
+     "down"
+    ],
+    [
+     "2026-06-05",
+     "down"
+    ],
+    [
+     "2026-06-17",
+     "down"
+    ],
+    [
+     "2026-07-01",
+     "down"
+    ],
+    [
+     "2026-07-06",
+     "down"
+    ],
+    [
+     "2026-07-20",
+     "down"
+    ],
+    [
+     "2026-07-22",
+     "down"
+    ],
+    [
+     "2026-07-31",
+     "down"
+    ],
+    [
+     "2026-11-16",
+     "down"
+    ],
+    [
+     "2026-09-16",
+     "up"
+    ],
+    [
+     "2026-10-30",
+     "up"
+    ]
+   ]
+  },
+  {
+   "id": "R3",
+   "kind": "R",
+   "price": 738.3,
+   "lo": 738.28,
+   "hi": 739.9,
+   "reason": "20-day SMA and AVWAP from the 2026 low both sit at 738.3. Jun 17, Jul 2 and Jul 8 lows (739.2, 740.0, 739.5) held here; Nov 17 and Nov 19 highs (739.8, 739.9) were rejected. Old support, now resistance.",
+   "short": "20-day SMA + AVWAP; Jun-Jul lows held; Nov 17/19 highs rejected",
+   "marks": [
+    [
+     "2026-06-17",
+     "up"
+    ],
+    [
+     "2026-07-02",
+     "up"
+    ],
+    [
+     "2026-07-08",
+     "up"
+    ],
+    [
+     "2026-11-17",
+     "down"
+    ],
+    [
+     "2026-11-19",
+     "down"
+    ]
+   ]
+  },
+  {
+   "id": "R2",
+   "kind": "R",
+   "price": 733.34,
+   "lo": 732.71,
+   "hi": 735.06,
+   "reason": "200-day SMA (733.3) on top of the Nov 5 swing low (732.7); the Jul 23 low (735.2) held here too. Both broke Nov 17-18; the Nov 18 retest failed at 735.1. Old support, now resistance.",
+   "short": "200-day SMA + Nov 5 and Jul 23 lows; Nov 18 retest failed",
+   "marks": [
+    [
+     "2026-11-18",
+     "down"
+    ],
+    [
+     "2026-11-05",
+     "up"
+    ],
+    [
+     "2026-07-23",
+     "up"
+    ]
+   ]
+  },
+  {
+   "id": "R1",
+   "kind": "R",
+   "price": 729.1,
+   "lo": 729.1,
+   "hi": 729.15,
+   "reason": "Jul 29 swing low (729.10), lost in November. Friday Nov 27 high stalled at 729.15, right under it.",
+   "short": "Jul 29 swing low; Nov 27 high stalled at 729.15",
+   "marks": [
+    [
+     "2026-07-29",
+     "up"
+    ],
+    [
+     "2026-11-27",
+     "down"
+    ]
+   ]
+  },
+  {
+   "id": "S1",
+   "kind": "S",
+   "price": 718.43,
+   "lo": 716.58,
+   "hi": 719.61,
+   "reason": "Nov 20 and Nov 25 highs (718.3, 718.4) capped price twice; Nov 27 gapped above them (open gap 718.4-719.6) and its low (719.6) held the gap top. Jun 26 swing low 716.6 just below.",
+   "short": "Nov 20/25 highs turned support; Nov 27 held the gap; Jun 26 low",
+   "marks": [
+    [
+     "2026-11-20",
+     "down"
+    ],
+    [
+     "2026-11-25",
+     "down"
+    ],
+    [
+     "2026-06-26",
+     "up"
+    ],
+    [
+     "2026-11-27",
+     "up"
+    ]
+   ]
+  },
+  {
+   "id": "S2",
+   "kind": "S",
+   "price": 695.45,
+   "lo": 695.45,
+   "hi": 697.84,
+   "reason": "Nov 25 higher low (695.45) held at the top of the Jan-Feb 2026 range: highs stopped at 696.1-697.8 on 4 swings (Jan 12-13, Jan 28, Feb 3, Feb 11). Old resistance, now support.",
+   "short": "Nov 25 higher low at the Jan-Feb range top (4 swing highs)",
+   "marks": [
+    [
+     "2026-11-25",
+     "up"
+    ],
+    [
+     "2026-01-12",
+     "down"
+    ],
+    [
+     "2026-01-13",
+     "down"
+    ],
+    [
+     "2026-01-28",
+     "down"
+    ],
+    [
+     "2026-02-03",
+     "down"
+    ],
+    [
+     "2026-02-11",
+     "down"
+    ]
+   ]
+  },
+  {
+   "id": "S3",
+   "kind": "S",
+   "price": 686.75,
+   "lo": 686.41,
+   "hi": 686.75,
+   "reason": "Nov 20 selling-climax low (151M shares, 2.9× avg) landed on the biggest volume shelf on this chart (679-689, POC 681). Price crossed it many times Dec-Mar, building that shelf; the Jan 14 low (686.0) bounced here.",
+   "short": "Nov 20 climax low on the Dec-Mar volume shelf; Jan 14 low",
+   "marks": [
+    [
+     "2026-11-20",
+     "up"
+    ],
+    [
+     "2026-01-14",
+     "up"
+    ]
+   ]
+  }
+ ]
+}
