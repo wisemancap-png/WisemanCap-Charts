@@ -27,6 +27,7 @@
 //   SESSION_SECRET  secret, random
 //   STRIPE_KEY      secret, restricted key: Customers read + Subscriptions read
 //   RESEND_KEY      secret, Resend API key (sends the codes)
+//   NOTES_FEED_KEY  optional secret sent as x-feed-key to the notes API once it is locked
 //   MAIL_FROM       e.g. "Wiseman Capital <members@send.wisemancap.com>"
 //   TEST_MODE, TEST_MEMBERS  preview only: no email or Stripe call, the code is
 //                   shown on screen. Ignored on www.wisemancap.com.
@@ -128,7 +129,7 @@ async function isMember(env, url, email) {
   if (testMode(env, url)) {
     return String(env.TEST_MEMBERS || "").toLowerCase().split(",").map(s => s.trim()).includes(email);
   }
-  if (!env.STRIPE_KEY) throw new Error("no stripe key");
+  if (!env.STRIPE_KEY) return false; // no key yet: only the allow list gets in
   const ids = new Set();
   const list = await stripeGet(env, "customers?limit=20&email=" + encodeURIComponent(email));
   for (const c of list.data || []) ids.add(c.id);
@@ -272,7 +273,8 @@ async function apiNotes(request, env, url, s) {
   const limit = Math.min(parseInt(url.searchParams.get("limit") || "200", 10) || 200, 500);
   let d;
   try {
-    const r = await fetch(NOTES_FEED + "?limit=" + limit, { cf: { cacheTtl: 30, cacheEverything: true } });
+    const fh = env.NOTES_FEED_KEY ? { "x-feed-key": env.NOTES_FEED_KEY } : {};
+    const r = await fetch(NOTES_FEED + "?limit=" + limit, { headers: fh, cf: { cacheTtl: 30, cacheEverything: true } });
     if (!r.ok) throw new Error("notes " + r.status);
     d = await r.json();
   } catch (e) { return json({ error: "notes unavailable" }, 502); }
