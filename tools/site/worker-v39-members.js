@@ -324,10 +324,15 @@ const AUTH_CSS = `<style id="wm-v39">
 .wm-auth [hidden]{display:none!important}
 </style>`;
 
-function withHeaderLink(h) {
+function hasMemberCookie(request) {
+  return (request.headers.get("cookie") || "").split(/;\s*/).some(c => c.startsWith(COOKIE + "="));
+}
+
+function withHeaderLink(h, signedIn) {
+  const label = signedIn ? "Member account" : "Member sign in";
   h = h.replace("</head>", AUTH_CSS + "</head>");
-  h = h.replace(/(<\/nav>\s*)(<a class="wm-cta")/, '$1<a class="wm-signin" href="/members/">Member sign in</a>\n    $2');
-  h = h.replace(/(<a class="wm-menu-cta")/, '<a href="/members/">Member sign in</a>\n      $1');
+  h = h.replace(/(<\/nav>\s*)(<a class="wm-cta")/, '$1<a class="wm-signin" href="/members/">' + label + '</a>\n    $2');
+  h = h.replace(/(<a class="wm-menu-cta")/, '<a href="/members/">' + label + '</a>\n      $1');
   return h;
 }
 
@@ -367,7 +372,7 @@ function safeNext(v) {
 async function signInPage(request, env, url, s) {
   const base = await fetch(UPSTREAM + "/disclaimer/", { headers: upstreamHeaders(request) });
   let h = await base.text();
-  h = withHeaderLink(h);
+  h = withHeaderLink(h, !!s.email);
   h = h.replace(/<title>[\s\S]*?<\/title>/, "<title>Member sign in · Wiseman Capital</title>");
   h = h.replace(/<meta name="robots"[^>]*>/g, "").replace("</head>", '<meta name="robots" content="noindex"></head>');
   h = h.replace(/<main[\s\S]*<\/main>/, () => signInMain(s, safeNext(url.searchParams.get("next")), testMode(env, url)));
@@ -411,16 +416,18 @@ export default {
 
     const r = await pass(request, url);
     if (request.method !== "GET" || r.status !== 200 || !(r.headers.get("content-type") || "").includes("text/html")) return r;
-    let h = withHeaderLink(await r.text());
+    let h = await r.text();
     const headers = new Headers(r.headers);
     headers.delete("content-length");
     headers.delete("etag");
+    headers.append("vary", "cookie");
     if (p === "/notes/" || p === "/notes/index.html") {
       const s = await session(request, env, url);
-      h = notesPage(h, s);
+      h = notesPage(withHeaderLink(h, !!s.email), s);
       headers.set("cache-control", "private, no-store");
-      headers.set("vary", "cookie");
       if (s.setCookie) headers.append("set-cookie", s.setCookie);
+    } else {
+      h = withHeaderLink(h, hasMemberCookie(request));
     }
     return new Response(h, { status: 200, headers });
   }
