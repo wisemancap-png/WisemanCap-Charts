@@ -264,7 +264,7 @@ def render(cfg, full, wk, path, asof, errors):
     idx = {d.strftime('%Y-%m-%d'): i for i, d in enumerate(df.datetime)}
     ti = int(df.index[df.datetime >= pd.Timestamp(cfg['trig_from_date'])][0]) if 'trig_from_date' in cfg else 0
 
-    fig = plt.figure(figsize=(16, 9), dpi=300, facecolor=BG)
+    fig = plt.figure(figsize=(16, 9), dpi=480, facecolor=BG)
     L, PW = 0.045, 0.62
     VPW = 0.05
     PILLX, PILLW = L+PW+VPW+0.018, 0.255
@@ -430,7 +430,7 @@ def render(cfg, full, wk, path, asof, errors):
         wr = textwrap.wrap(v_, 30)
         fig.text(0.882, yy, '\n'.join(wr), fontsize=6.2, color=TXT, va='top', linespacing=1.3)
         yy -= 0.0185*len(wr)
-    fig.text(0.02, 0.012, f"Close {asof.strftime('%b')} {asof.day}, {asof.year}", fontsize=7.5, color=MUTED, va='bottom')
+    fig.text(0.02, 0.012, cfg.get('asof_txt') or f"Close {asof.strftime('%b')} {asof.day}, {asof.year}", fontsize=7.5, color=MUTED, va='bottom')
     fig.text(0.985, 0.008, 'Wiseman Capital', fontsize=9.5, fontfamily='DejaVu Serif', fontweight='bold', color=TXT, va='bottom', ha='right')
 
     # pattern callout: a box off the candles with a thin arrow, never lines drawn on the candles
@@ -499,7 +499,7 @@ def main():
     ap.add_argument('--data', required=True, help='bars for this timeframe (Twelve Data time_series JSON or CSV)')
     ap.add_argument('--weekly-data', help='weekly bars, used by the weekly-S/R confluence on a daily chart (else built from daily)')
     ap.add_argument('--spec', required=True, help='levels, reasons, markers, callout and footer text (JSON)')
-    ap.add_argument('--out', required=True, help='PNG path (4800x2700)')
+    ap.add_argument('--out', required=True, help='PNG path (7680x4320)')
     ap.add_argument('--asof', help='close date printed in the footer (YYYY-MM-DD); weekly bars are labelled by week start')
     ap.add_argument('--force', action='store_true', help='write the PNG even if a check fails (for looking only)')
     a = ap.parse_args()
@@ -541,7 +541,7 @@ def main():
     for w_ in warnings: print('WARNING:', w_, file=sys.stderr)
     for e in errors: print('CHECK FAILED:', e, file=sys.stderr)
     if fig is not None and (not errors or a.force):
-        fig.savefig(a.out, dpi=300, facecolor=BG)
+        fig.savefig(a.out, dpi=480, facecolor=BG)
         print(f"wrote {a.out}  ({npass}/16 passing: {', '.join(n_ for n_, p in sc if p)})")
     if fig is not None: plt.close(fig)
     sys.exit(2 if errors else 0)

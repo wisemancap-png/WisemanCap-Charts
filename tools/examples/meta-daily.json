@@ -1,0 +1,64 @@
+{
+ "asof": "2026-12-03",
+ "asof_label": "Wednesday, December 3, 2026",
+ "charts": [
+  {
+   "id": "spy-daily",
+   "tf": "Daily",
+   "symbol": "SPY",
+   "headline": "held the 200-day, still pressing the 2026 AVWAP",
+   "lede": "SPY dipped to $732.98 on Dec 3, tested the 200-day ($734.43) and the 20-day ($734.32), and closed $739.03, back in the $738.30-741.32 zone where the AVWAP from the 2026 low sits. The Dec 3 high ($740.73) stalled under the Dec 2 high, so the setup is still pending.",
+   "alt": "SPY daily chart, close $739.03, bullish pending: held the 200-day at $734.43, trigger a close above $741.32, targets $749.60 and the 50-day at $754.67, invalidation below $728.83",
+   "levels": [
+    [
+     "Resistance",
+     "$739.90 (zone $738.30-741.32)"
+    ],
+    [
+     "Support",
+     "$734.43 (200-day)"
+    ],
+    [
+     "Trigger",
+     "close above $741.32"
+    ],
+    [
+     "Target",
+     "$749.60, then $754.67"
+    ],
+    [
+     "Invalidation",
+     "close below $728.83"
+    ]
+   ],
+   "read": "$739.03 sits above the 200-day but inside the AVWAP zone. A daily close over $741.32, the Dec 2 high, opens $749.60, the flip level that capped May-Jul. A close under $728.83, the Nov 30 low, puts it back below the 200-day."
+  },
+  {
+   "id": "qqq-daily",
+   "tf": "Daily",
+   "symbol": "QQQ",
+   "headline": "double bottom holding, closed inside $671-676 resistance",
+   "lede": "QQQ's double bottom (Nov 20 $606.23, Nov 25 $607.74) triggered on Nov 30 above the $657.53 neckline. Dec 3 reached $675.47 and closed $672.11, inside the $671.01-676.49 zone under the Nov 19 high. It is above the 20-day ($659.40) but still under the 200-day ($684.97) and the 50-day ($700.03).",
+   "alt": "QQQ daily chart, close $672.11, bullish triggered: double bottom at $606.23 and $607.74 with neckline $657.53, triggered Nov 30, target $708.83, invalidation below $653.39, resistance $671.01-676.49 and $684.97",
+   "levels": [
+    [
+     "Resistance",
+     "$671.01-676.49, then $684.97"
+    ],
+    [
+     "Support",
+     "$661.14, then $657.53"
+    ],
+    [
+     "Target",
+     "$708.83 measured move"
+    ],
+    [
+     "Invalidation",
+     "close below $653.39"
+    ]
+   ],
+   "read": "$672.11 closed inside the zone where the Nov 19 drop began; a close above $676.49 clears it and puts the 200-day ($684.97) next. The Dec 3 low ($663.42) held the 20-day area. The pattern fails on a close below $653.39, the Nov 30 low."
+  }
+ ]
+}

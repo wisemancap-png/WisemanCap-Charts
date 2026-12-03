@@ -1,6 +1,6 @@
 # Wiseman Capital chart drawer
 
-`draw_chart.py` is the exact code behind the four charts approved on Nov 28, 2026 (SPY and QQQ, daily and weekly, close of Nov 27). Given the bars and a spec, it draws one 4800x2700 PNG in that style. It also refuses to write a chart that breaks any of the rules below.
+`draw_chart.py` is the exact code behind the four charts approved on Nov 28, 2026 (SPY and QQQ, daily and weekly, close of Nov 27). Given the bars and a spec, it draws one 7680x4320 (8K) PNG in that style. It also refuses to write a chart that breaks any of the rules below.
 
 The run picks the levels, reasons, markers and pattern text, and writes them to a spec. The script checks those choices against the bars and draws the chart.
 
@@ -13,7 +13,7 @@ python3 draw_chart.py --symbol SPY --tf weekly --data SPY_1week.json \
                       --spec SPY_weekly.json --out SPY_weekly.png --asof 2026-11-27
 ```
 
-Call it with `python3`, because the project folder is mounted noexec.
+Call it with `python3 -I` (the shared project folder is mounted noexec, so never run it as `./draw_chart.py`).
 
 Dependencies: Python 3, matplotlib (tested on 3.11), pandas (3.0), numpy (2.5) and the DejaVu fonts that ship with matplotlib.
 
@@ -46,7 +46,7 @@ How many bars to fetch (`outputsize`):
 
 ## The spec (JSON)
 
-Working examples are in `specs/2026-11-27/`.
+Working examples are in `specs/2026-11-27/` (all four approved charts) and `specs/2026-12-03/` (the latest SPY and QQQ daily specs, a good starting point for the next close).
 
 ### Top-level fields
 
@@ -105,7 +105,7 @@ When a marker is removed or added, update the count and dates in `reason` and `s
 
 ## Style rules the script enforces
 
-- 4800x2700 PNG with dark navy panels. Candles have SMA 20, 50 and 200 and the AVWAP. Volume bars sit below the candles. The volume profile is on the right: value area (70%) brighter blue, the rest faint, and POC yellow.
+- 7680x4320 (8K) PNG with dark navy panels. Candles have SMA 20, 50 and 200 and the AVWAP. Volume bars sit below the candles. The volume profile is on the right: value area (70%) brighter blue, the rest faint, and POC yellow.
 - Every level is a red or teal pill on the right, holding its reason, with an arrow to its line. Pills are spread out so none overlap.
 - Pattern lines (`"geo"`) are never drawn. Any spec that has them fails. The pattern goes in the callout, with its `Why:`.
 - Nothing may cover the candles or volume bars. A callout box that overlaps them, or whose arrow crosses candles, fails the check.
@@ -124,7 +124,21 @@ The test data is Twelve Data, fetched Nov 28, 2026:
 - 650 daily bars, Apr 26, 2024 to Nov 27, 2026
 - 420 weekly bars, Nov 12, 2018 to the week of Nov 23, 2026
 
+## Volume sanity check
+
+Twelve Data's newest daily bar sometimes carries a wrong volume (Dec 3, 2026: QQQ 305.4M and SPY 72.7M, real figures about
+38.0M and 35.7M). Check it before drawing:
+
+```
+python3 -I check_volume.py --data SPY_1day.csv --compare <second source's volume for that date>
+python3 -I check_volume.py --data SPY_1day.csv --set-volume <that figure> --out SPY_1day.fixed.csv   # only if it differs
+```
+
+Exit 4 means the last bar's volume is more than 3x (or under a third of) the median of the previous 20 bars, or differs
+from the second source by more than 15%. Alpha Vantage `GLOBAL_QUOTE` field `06. volume` is a good second source.
+
 ## In this repo
 
-This is a copy of `/mnt/project-files/charts/draw/` for runs that can't read the shared folder. The saved price data in
-`test_data/` is not copied here, because this repo is public, so `test_regen.sh` only runs from the shared folder.
+This is a copy of `/mnt/project-files/charts/draw/` for runs that can't read the shared folder, kept in step with it.
+The saved price data in `test_data/` is not copied here, because this repo is public, so `test_regen.sh` only runs from
+the shared folder. Never commit price data to this repo.

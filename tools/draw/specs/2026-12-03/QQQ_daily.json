@@ -1,0 +1,220 @@
+{
+ "sym": "QQQ",
+ "tf": "Daily",
+ "nbars": 313,
+ "vp_bars": 313,
+ "vp_label": "chart window (15 mo)",
+ "bias": "BULLISH",
+ "badge": "BULLISH · TRIGGERED",
+ "pattern": "Double bottom 606 / 608 (triggered Nov 30)",
+ "trigger": 657.53,
+ "trig_from_date": "2026-11-20",
+ "av_anchor": "2026-10-06",
+ "av_label": "AVWAP Oct 6 high",
+ "av_leg": "AVWAP (Oct 6 high)",
+ "av_desc": "Oct 6 high",
+ "gap_near": false,
+ "retest": true,
+ "htf_ok": false,
+ "why": "Two lows 4 days apart (Nov 20 606.23, Nov 25 607.74) with a 657.53 peak between. Nov 30 closed 658.15, above that neckline, so it triggered. Dec 3 closed 672.11, inside the 671.0-676.5 resistance, above the 20-day (659.40) but under the 200-day (684.97). Fails below 653.39.",
+ "trigger_txt": "Triggered: Nov 30 close $658.15 above $657.53",
+ "inval_txt": "Close below $653.39 (Nov 30 low)",
+ "target_txt": "$708.83 measured move (near 50-day $700.0)",
+ "bigbar": "Nov 20: 134.8M, 2.6× avg (climax low)",
+ "vol_note": "",
+ "callout": {
+  "at": [
+   "2026-11-20",
+   606.23
+  ],
+  "dx": -0.6,
+  "box": "auto",
+  "conn": "arc3,rad=0",
+  "lines": [
+   "Double bottom (triggered Nov 30)",
+   "Why: two lows at the same level, Nov 20 (606.23)",
+   "and Nov 25 (607.74), only $1.51 apart",
+   "Nov 30 closed 658.15, above the 657.53 neckline",
+   "Target 708.83; fails below 653.39"
+  ]
+ },
+ "levels": [
+  {
+   "id": "R2",
+   "kind": "R",
+   "price": 684.97,
+   "lo": 681.58,
+   "hi": 688.75,
+   "reason": "200-day SMA (685.0) and AVWAP from the Oct 6 high (681.6) meet here. Jun 9 and Jul 17 lows (686.4, 686.8) held here, so old support. Closed above it Nov 4 and Nov 11-12 but failed both times; the Nov 13 high (688.8) was rejected.",
+   "short": "200-day SMA + AVWAP; Jun/Jul lows held; Nov 13 high rejected",
+   "marks": [
+    [
+     "2026-06-09",
+     "up"
+    ],
+    [
+     "2026-07-17",
+     "up"
+    ],
+    [
+     "2026-11-13",
+     "down"
+    ]
+   ]
+  },
+  {
+   "id": "R1",
+   "kind": "R",
+   "price": 671.01,
+   "lo": 671.01,
+   "hi": 676.49,
+   "reason": "Nov 19 high (676.5), where the Nov 19 drop started (close 645.0). The Dec 1 high (671.0) turned down under it. Dec 3 reached 675.5 and closed inside the zone (672.1), so not cleared yet.",
+   "short": "Nov 19 high where the drop began; Dec 1 cap; Dec 3 closed inside",
+   "marks": [
+    [
+     "2026-11-19",
+     "down"
+    ],
+    [
+     "2026-12-01",
+     "down"
+    ]
+   ]
+  },
+  {
+   "id": "S1",
+   "kind": "S",
+   "price": 661.14,
+   "lo": 659.4,
+   "hi": 664.52,
+   "reason": "Jul 29 swing low (661.1), 20-day SMA (659.4) and the Nov 6 high (664.5). Capped Nov 6 and Nov 17; reclaimed Dec 1. The Dec 2 low (662.0) and Dec 3 low (663.4) held it. Old resistance, now support.",
+   "short": "Jul 29 low + 20-day; Nov 6/17 caps; Dec 2-3 lows held",
+   "marks": [
+    [
+     "2026-07-29",
+     "up"
+    ],
+    [
+     "2026-11-06",
+     "down"
+    ],
+    [
+     "2026-11-17",
+     "down"
+    ],
+    [
+     "2026-12-02",
+     "up"
+    ],
+    [
+     "2026-12-03",
+     "up"
+    ]
+   ]
+  },
+  {
+   "id": "S2",
+   "kind": "S",
+   "price": 657.53,
+   "lo": 653.39,
+   "hi": 657.53,
+   "reason": "Nov 23 high (657.53), the double-bottom neckline. Turned price down Nov 23; Nov 30 closed above it (658.15) after a dip to 653.4. The Apr 28 low (653.8) held here too.",
+   "short": "Neckline 657.53; broken Nov 30; Apr 28 low held",
+   "marks": [
+    [
+     "2026-11-23",
+     "down"
+    ],
+    [
+     "2026-11-30",
+     "up"
+    ],
+    [
+     "2026-04-28",
+     "up"
+    ]
+   ]
+  },
+  {
+   "id": "S3",
+   "kind": "S",
+   "price": 647.05,
+   "lo": 644.34,
+   "hi": 647.05,
+   "reason": "Nov 5 swing low (647.05) held on Nov 17 (646.6). Lost on the Nov 19 close, reclaimed by the Friday close (650.99).",
+   "short": "Nov 5 low, held Nov 17; reclaimed Nov 27",
+   "marks": [
+    [
+     "2026-11-05",
+     "up"
+    ],
+    [
+     "2026-11-17",
+     "up"
+    ]
+   ]
+  },
+  {
+   "id": "S4",
+   "kind": "S",
+   "price": 636.6,
+   "lo": 631.15,
+   "hi": 637.01,
+   "reason": "Oct 29 and Nov 3, 2025 highs (637.0, 635.8) and the Jan 28, 2026 high (636.6): old resistance, now support. Nov 24 low 631.2 and Nov 27 low 636.7 held here.",
+   "short": "Oct-Nov 2025 + Jan 2026 highs turned support; held Nov 24/27",
+   "marks": [
+    [
+     "2026-11-24",
+     "up"
+    ],
+    [
+     "2026-11-27",
+     "up"
+    ],
+    [
+     "2025-10-29",
+     "down"
+    ],
+    [
+     "2025-11-03",
+     "down"
+    ],
+    [
+     "2026-01-28",
+     "down"
+    ]
+   ]
+  },
+  {
+   "id": "S5",
+   "kind": "S",
+   "price": 606.23,
+   "lo": 606.23,
+   "hi": 608.11,
+   "reason": "Double-bottom lows Nov 20 (606.2) and Nov 25 (607.7). Crossed many times Oct 2025-Apr 2026 (biggest volume shelf, 599-613); held Jan 20 and Apr 13, capped the Mar 17 high (605.9).",
+   "short": "Nov 20/25 double bottom on the volume shelf; POC 602",
+   "marks": [
+    [
+     "2026-11-20",
+     "up"
+    ],
+    [
+     "2026-11-25",
+     "up"
+    ],
+    [
+     "2026-01-20",
+     "up"
+    ],
+    [
+     "2026-04-13",
+     "up"
+    ],
+    [
+     "2026-03-17",
+     "down"
+    ]
+   ]
+  }
+ ]
+}

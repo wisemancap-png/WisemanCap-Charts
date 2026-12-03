@@ -3,7 +3,7 @@
 # pixel-identical to the approved PNGs. Run after any change to draw_chart.py.
 set -u
 D="$(cd "$(dirname "$0")" && pwd)"
-T="$D/test_data/2026-11-27"; S="$D/specs/2026-11-27"; A="/mnt/project-files/charts/samples/2026-11-27-level-reasons"
+T="$D/test_data/2026-11-27"; S="$D/specs/2026-11-27"; A="/mnt/project-files/charts/samples/2026-11-27-8k"
 O="$(mktemp -d)"; fail=0
 for sym in SPY QQQ; do
   python3 "$D/draw_chart.py" --symbol $sym --tf daily --data "$T/${sym}_1day.json" --weekly-data "$T/${sym}_1week.json" \

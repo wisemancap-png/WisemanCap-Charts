@@ -4,7 +4,7 @@
 Usage:
   python3 -I publish.py --pngs DIR --meta META.json [--dry-run]
 
-DIR holds the fresh 4800x2700 PNGs, named spy-daily.png, qqq-daily.png,
+DIR holds the fresh 7680x4320 (8K) PNGs, named spy-daily.png, qqq-daily.png,
 spy-weekly.png, qqq-weekly.png (SPY_daily.png style names also work).
 META.json has the same schema as latest.json (see live/2026-11-27/latest.json):
   {"asof": "YYYY-MM-DD", "asof_label": "...", "week_label": "...",
@@ -54,7 +54,7 @@ def check_png(path):
     im.load()
     w, h = im.size
     if w < 2400 or abs(w / h - 16 / 9) > 0.01:
-        raise ValueError(f"{os.path.basename(path)} is {w}x{h}; expected 16:9, at least 2400 wide (4800x2700)")
+        raise ValueError(f"{os.path.basename(path)} is {w}x{h}; expected 16:9, at least 2400 wide (8K is 7680x4320)")
     if os.path.getsize(path) < 150_000:
         raise ValueError(f"{os.path.basename(path)} is only {os.path.getsize(path)} bytes; looks blank or broken")
     rgb = im.convert("RGB")

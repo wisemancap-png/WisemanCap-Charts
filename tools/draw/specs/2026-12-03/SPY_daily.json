@@ -1,0 +1,283 @@
+{
+ "sym": "SPY",
+ "tf": "Daily",
+ "nbars": 313,
+ "vp_bars": 313,
+ "vp_label": "chart window (15 mo)",
+ "bias": "BULLISH",
+ "badge": "BULLISH · PENDING",
+ "pattern": "200-day reclaim, pressing the 2026 AVWAP",
+ "trigger": 741.32,
+ "trig_from_date": "2026-11-17",
+ "av_anchor": "2026-03-30",
+ "av_label": "AVWAP 2026 low (Mar 30)",
+ "av_leg": "AVWAP (2026 low)",
+ "av_desc": "2026 low Mar 30",
+ "gap_near": false,
+ "retest": false,
+ "htf_ok": false,
+ "why": "Dec 3 dipped to 732.98, tested the 200-day (734.43) and 20-day (734.32), and closed 739.03, back in the 2026 AVWAP zone (738.3-741.3) under a falling 50-day (754.67). Triggers on a close above 741.32; void on a close below 728.83.",
+ "trigger_txt": "Close above $741.32 (Dec 2 high)",
+ "inval_txt": "Close below $728.83 (Nov 30 low)",
+ "target_txt": "$749.60, then 50-day $754.67",
+ "bigbar": "Nov 20: 151.4M, 2.9× avg (climax low)",
+ "vol_note": "",
+ "callout": {
+  "at": [
+   "2026-11-20",
+   686.75
+  ],
+  "dx": -0.6,
+  "box": [
+   "2026-06-15",
+   674
+  ],
+  "conn": "arc3,rad=0",
+  "lines": [
+   "Back above the 200-day (not triggered)",
+   "Why: rally from the Nov 20 climax low (686.75)",
+   "reclaimed the 200-day Dec 1; Dec 3 dipped to 732.98",
+   "and closed 739.03, back above it (734.43)",
+   "Triggers above 741.32; target 749.60"
+  ]
+ },
+ "levels": [
+  {
+   "id": "R2",
+   "kind": "R",
+   "price": 749.6,
+   "lo": 748.73,
+   "hi": 752.82,
+   "reason": "Flip level: price crossed it often May-Jul, and the 9 marked highs turned down here. Held the Sep 16 (749.60) and Oct 30 (750.4) lows. Lost Nov 5, regained Nov 9, lost again on the Nov 16 gap down (high 749.8).",
+   "short": "Flip level: 9 caps May-Jul, Sep 16 + Oct 30 lows, Nov 16 cap",
+   "marks": [
+    [
+     "2026-05-14",
+     "down"
+    ],
+    [
+     "2026-05-22",
+     "down"
+    ],
+    [
+     "2026-06-05",
+     "down"
+    ],
+    [
+     "2026-06-17",
+     "down"
+    ],
+    [
+     "2026-07-01",
+     "down"
+    ],
+    [
+     "2026-07-06",
+     "down"
+    ],
+    [
+     "2026-07-20",
+     "down"
+    ],
+    [
+     "2026-07-22",
+     "down"
+    ],
+    [
+     "2026-07-31",
+     "down"
+    ],
+    [
+     "2026-11-16",
+     "down"
+    ],
+    [
+     "2026-09-16",
+     "up"
+    ],
+    [
+     "2026-10-30",
+     "up"
+    ]
+   ]
+  },
+  {
+   "id": "R1",
+   "kind": "R",
+   "price": 739.9,
+   "lo": 738.3,
+   "hi": 741.32,
+   "reason": "AVWAP from the 2026 low (738.3) up to the Dec 2 high (741.3). Jun 17, Jul 2, Jul 8 and Jul 17 lows held here; Nov 19 high (739.9) and the Dec 1-2 highs (740.2, 741.3) were rejected, and Dec 3 stalled at 740.7. Old support, now resistance.",
+   "short": "2026 AVWAP; Jun-Jul lows held; Nov 19 and Dec 1-3 highs stalled",
+   "marks": [
+    [
+     "2026-06-17",
+     "up"
+    ],
+    [
+     "2026-07-02",
+     "up"
+    ],
+    [
+     "2026-07-08",
+     "up"
+    ],
+    [
+     "2026-07-17",
+     "up"
+    ],
+    [
+     "2026-11-17",
+     "down"
+    ],
+    [
+     "2026-11-19",
+     "down"
+    ],
+    [
+     "2026-12-01",
+     "down"
+    ],
+    [
+     "2026-12-02",
+     "down"
+    ]
+   ]
+  },
+  {
+   "id": "S1",
+   "kind": "S",
+   "price": 734.43,
+   "lo": 732.71,
+   "hi": 735.74,
+   "reason": "200-day SMA (734.4), 20-day (734.3) and the Nov 5 low (732.7). Lost Nov 17-18 (Nov 18 and Nov 30 retests failed), reclaimed Dec 1 (739.05). Dec 3 dipped to 733.0 and closed back above (739.03). Old resistance, now support.",
+   "short": "200-day + 20-day + Nov 5 low; reclaimed Dec 1, held Dec 3",
+   "marks": [
+    [
+     "2026-07-23",
+     "up"
+    ],
+    [
+     "2026-11-05",
+     "up"
+    ],
+    [
+     "2026-11-18",
+     "down"
+    ],
+    [
+     "2026-11-30",
+     "down"
+    ],
+    [
+     "2026-12-03",
+     "up"
+    ]
+   ]
+  },
+  {
+   "id": "S2",
+   "kind": "S",
+   "price": 729.1,
+   "lo": 728.83,
+   "hi": 729.15,
+   "reason": "Jul 29 swing low (729.10), lost in November. Nov 27 high stalled at 729.15 under it; Nov 30 dipped to 728.83 and closed back above (732.92). Old resistance, now support.",
+   "short": "Jul 29 low; Nov 27 cap, Nov 30 low held",
+   "marks": [
+    [
+     "2026-07-29",
+     "up"
+    ],
+    [
+     "2026-11-27",
+     "down"
+    ],
+    [
+     "2026-11-30",
+     "up"
+    ]
+   ]
+  },
+  {
+   "id": "S3",
+   "kind": "S",
+   "price": 718.43,
+   "lo": 716.58,
+   "hi": 719.61,
+   "reason": "Nov 20 and Nov 25 highs (718.3, 718.4) capped price twice; Nov 27 gapped above them (open gap 718.4-719.6) and its low (719.6) held the gap top. Jun 26 swing low 716.6 just below.",
+   "short": "Nov 20/25 highs turned support; Nov 27 held the gap; Jun 26 low",
+   "marks": [
+    [
+     "2026-11-20",
+     "down"
+    ],
+    [
+     "2026-11-25",
+     "down"
+    ],
+    [
+     "2026-06-26",
+     "up"
+    ],
+    [
+     "2026-11-27",
+     "up"
+    ]
+   ]
+  },
+  {
+   "id": "S4",
+   "kind": "S",
+   "price": 695.45,
+   "lo": 695.45,
+   "hi": 697.84,
+   "reason": "Nov 25 higher low (695.45) held at the top of the Jan-Feb 2026 range: highs stopped at 696.1-697.8 on 4 swings (Jan 12-13, Jan 28, Feb 3, Feb 11). Old resistance, now support.",
+   "short": "Nov 25 higher low at the Jan-Feb range top (4 swing highs)",
+   "marks": [
+    [
+     "2026-11-25",
+     "up"
+    ],
+    [
+     "2026-01-12",
+     "down"
+    ],
+    [
+     "2026-01-13",
+     "down"
+    ],
+    [
+     "2026-01-28",
+     "down"
+    ],
+    [
+     "2026-02-03",
+     "down"
+    ],
+    [
+     "2026-02-11",
+     "down"
+    ]
+   ]
+  },
+  {
+   "id": "S5",
+   "kind": "S",
+   "price": 686.75,
+   "lo": 686.41,
+   "hi": 686.75,
+   "reason": "Nov 20 selling-climax low (151M shares, 2.9× avg) landed on the biggest volume shelf on this chart (679-689, POC 681). Price crossed it many times Dec-Mar, building that shelf; the Jan 14 low (686.0) bounced here.",
+   "short": "Nov 20 climax low on the Dec-Mar volume shelf; Jan 14 low",
+   "marks": [
+    [
+     "2026-11-20",
+     "up"
+    ],
+    [
+     "2026-01-14",
+     "up"
+    ]
+   ]
+  }
+ ]
+}
