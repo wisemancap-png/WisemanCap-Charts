@@ -55,6 +55,7 @@ Working examples are in `specs/2026-11-27/` (all four approved charts) and `spec
 | `sym`, `tf` | Ticker and `"Daily"` or `"Weekly"`. They must match `--symbol` and `--tf`. |
 | `nbars` | Bars in the chart window. Daily needs at least 1 year, weekly 2 to 3 years, and more if a level's origin is older, so the chart shows where every level comes from. |
 | `vp_bars`, `vp_label` | Bars used for the volume profile, and its label. The text in brackets is the span, e.g. `"chart window (15 mo)"`. |
+| `ypad` | Optional. Space above and below the price range as a share of it (default 0.05). Raise it (e.g. 0.15) to make room for the callout box on a crowded chart. |
 | `bias`, `badge` | `BULLISH` or `BEARISH`, and the badge text (e.g. `"BULLISH · PENDING"`). |
 | `pattern` | Pattern name shown under the badge. |
 | `trigger`, `trig_from_date` | Trigger price (orange dashed line), and the date the line starts from. |

@@ -8,6 +8,7 @@ DIR holds the fresh 7680x4320 (8K) PNGs, named spy-daily.png, qqq-daily.png,
 spy-weekly.png, qqq-weekly.png (SPY_daily.png style names also work).
 META.json has the same schema as latest.json (see live/2026-11-27/latest.json):
   {"asof": "YYYY-MM-DD", "asof_label": "...", "week_label": "...",
+(asof_label and week_label are worked out from asof; any given here are replaced.)
    "charts": [{"id", "tf", "symbol", "headline", "lede", "alt", "levels": [[label, value], ...], "read"}]}
 It may hold only the two daily charts (any weekday that is not the week's last
 close): the weekly charts, their text and week_label are then kept from what is live.
@@ -130,8 +131,13 @@ def main():
     by_id = {c["id"]: c for c in old.get("charts", [])}
     for c in meta["charts"]:
         by_id[c["id"]] = c
-    out = {"asof": asof, "asof_label": meta.get("asof_label") or day.strftime("%A, %B %-d, %Y"),
-           "week_label": meta.get("week_label") if "spy-weekly" in new_ids else old.get("week_label"),
+    # The weekday names are always worked out from the date (a hand-typed label once said
+    # Wednesday for Thursday, Dec 3, 2026).
+    label = day.strftime("%A, %B %-d, %Y")
+    if meta.get("asof_label") and meta["asof_label"] != label:
+        print(f"note: asof_label {meta['asof_label']!r} replaced with {label!r}", file=sys.stderr)
+    out = {"asof": asof, "asof_label": label,
+           "week_label": ("Week ending " + label) if "spy-weekly" in new_ids else old.get("week_label"),
            "charts": [by_id[i] for i in IDS if i in by_id]}
     if [c["id"] for c in out["charts"]] != IDS:
         die(1, "after merging, not all four charts are present: " + str([c["id"] for c in out["charts"]]))

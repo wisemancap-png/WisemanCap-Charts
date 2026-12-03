@@ -276,7 +276,7 @@ def render(cfg, full, wk, path, asof, errors):
 
     lv = cfg['levels']
     ymin = min([df.low.min()]+[l['lo'] for l in lv]); ymax = max([df.high.max()]+[l['hi'] for l in lv])
-    pad = (ymax-ymin)*0.05; ax.set_ylim(ymin-pad, ymax+pad)
+    pad = (ymax-ymin)*cfg.get('ypad', 0.05); ax.set_ylim(ymin-pad, ymax+pad)   # ypad: extra headroom for the callout (default 0.05)
     ax.set_xlim(-1, n+3)
     y0, y1 = ax.get_ylim()
     yf = lambda y: (y-y0)/(y1-y0)
