@@ -500,7 +500,9 @@ def make_spec(sym, t, s, asof_label, short_callout=False, ypad=None):
     unit = 'day' if t.tf == 'Daily' else 'week'
     a_d = ds(anchor, t.tf, t.year)
     tgt = s.get('target')
-    if tgt is None or (bull and tgt <= c) or (not bull and tgt >= c):
+    # A measured move is only used when it is a sane price: below zero (ASTS, Dec 3: "$-7.00") or far past
+    # the chart's range it falls back to the next real level.
+    if tgt is None or (bull and (tgt <= c or tgt > 2.5 * c)) or (not bull and (tgt >= c or tgt < 0.4 * c)):
         first = [l for l in levels if (l['kind'] == 'R') == bull]
         first.sort(key=lambda x: abs(x['price']-c))
         tgt_txt = f"{money(first[0]['price'])} ({first[0]['id']}, the next {'resistance' if bull else 'support'})" if first else 'n/a'
