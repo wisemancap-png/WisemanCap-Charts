@@ -73,3 +73,16 @@ window is widened; projections are used only as a last resort.
 - Volume profile and POC: last 2 years (`VP_BARS`). AVWAP: from the latest major pivot (52-week high or low,
   whichever came last, at least 5 bars old), e.g. NVDA from the Oct 2026 high.
 - Company names: `names.json` (Massive reference tickers, cleaned by hand). Add a symbol there when the scan list grows.
+
+### Dec 19 2026, second pass (his notes on ChatGPT's revised NVDA charts)
+- Badge "CONFIRMATION PENDING" when the early trigger is met but the real one isn't; the line under the pills says
+  what already happened ("20-day reclaim met at $139.39. Confirms on a daily close above $150.57.").
+- Levels: the nearest meaningful zone first (older swing zones too, e.g. $143.44), then the zone that decides the
+  setup (trigger on the setup's side, fail level on the other), then recent, then older. Recent 2-bar swings and the
+  early trigger are candidates; recent and older zones at the same price merge (max 3% wide). Ranges are shown
+  when a zone's pivots spread 0.25% or more. Fail levels: the setup's own, plus the broader one from the earlier
+  setup ("the broader rebound fails below $118.25").
+- One plotted AVWAP (Wiseman one-line rule), anchored at the latest 52-week pivot on DAILY bars, the same on both
+  charts (NVDA: Dec 16 low, $132.88). The other pivot's AVWAP is quoted in LEVELS ("Oct 6 high AVWAP $161.84 overhead").
+- Weekly charts take --daily-data: their AVWAP and volume profile come from daily bars (last 504 sessions, 60 bins),
+  so both NVDA charts show POC $179.36. Watchlist daily window: 469 bars.

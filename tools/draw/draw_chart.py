@@ -77,6 +77,13 @@ def fmt(p):
     return f'${p:,.2f}'
 
 
+def lvl_txt(l):
+    """A level as a range when its pivots spread over 0.2% or more ($143.44–143.73), else one price."""
+    if l['hi'] - l['lo'] >= 0.0025*l['price'] and l.get('range', True):
+        return f"{fmt(l['lo'])}–{l['hi']:,.2f}"
+    return fmt(l['price'])
+
+
 def rsi(c, n=14):
     d = c.diff(); up = d.clip(lower=0).ewm(alpha=1/n, adjust=False).mean(); dn = (-d.clip(upper=0)).ewm(alpha=1/n, adjust=False).mean()
     return 100 - 100/(1+up/dn)
@@ -103,6 +110,19 @@ def avwap(df, anchor):
     d = df[m]; tp = (d.high+d.low+d.close)/3
     s = pd.Series(np.nan, index=df.index); s[m] = ((tp*d.volume).cumsum()/d.volume.cumsum()).values
     return s
+
+
+def avwap_on(full, daily, anchor):
+    """AVWAP on `full`'s bars, worked out from daily bars when they are given (Dec 19 rule: the same daily data on
+    the daily and the weekly chart). A weekly bar gets the value at its last daily session."""
+    if daily is None: return avwap(full, anchor)
+    av = avwap(daily, anchor).to_numpy(); dd = daily.datetime.to_numpy(); fd = full.datetime.to_numpy()
+    out = np.full(len(full), np.nan)
+    for i in range(len(full)):
+        nxt = fd[i+1] if i+1 < len(full) else fd[i] + np.timedelta64(7, 'D')
+        k = np.searchsorted(dd, nxt) - 1
+        if k >= 0 and dd[k] >= fd[i]: out[i] = av[k]
+    return pd.Series(out, index=full.index)
 
 
 def vprofile(d, n=48):
@@ -261,14 +281,14 @@ def arrow_hits(bx0, bx1, by0, by1, tx, ty, df, n):
 
 
 # ---------------------------------------------------------------- drawing
-def render(cfg, full, wk, path, asof, errors):
+def render(cfg, full, wk, path, asof, errors, daily=None):
     for p in (20, 50, 200): full[f's{p}'] = full.close.rolling(p).mean()
-    full['av'] = avwap(full, cfg['av_anchor'])
+    full['av'] = avwap_on(full, daily, cfg['av_anchor'])
     df = full.tail(cfg['nbars']).reset_index(drop=True)
     n = len(df); c = df.close.iloc[-1]; last = df.datetime.iloc[-1]
     x = np.arange(n)
     sma = {p: full[f's{p}'].iloc[-1] for p in (20, 50, 200) if not np.isnan(full[f's{p}'].iloc[-1])}
-    vpd = full.tail(cfg['vp_bars'])
+    vpd = (daily if (cfg.get('vp_daily') and daily is not None) else full).tail(cfg['vp_bars'])
     bins, v, poc, val, vah = vprofile(vpd[(vpd.high >= 0)], 60)
     sc = score(full, wk, cfg, sma, full.av.iloc[-1], bins, v)
     npass = sum(p for _, p in sc)
@@ -371,7 +391,7 @@ def render(cfg, full, wk, path, asof, errors):
                                      fc=PANEL, ec=col, lw=1.0, transform=axl.transAxes, zorder=3))
         axl.add_patch(Rectangle((0.06, yc-PH_FR/2+0.004), 0.012, PH_FR-0.008, color=col, transform=axl.transAxes, zorder=4, lw=0))
         pct = (l['price']/c-1)*100
-        axl.text(0.095, yc+PH_FR/2-0.011, f"{l['id']}  {fmt(l['price'])}  {pct:+.1f}%", transform=axl.transAxes, ha='left', va='top',
+        axl.text(0.095, yc+PH_FR/2-0.011, f"{l['id']}  {lvl_txt(l)}  {pct:+.1f}%", transform=axl.transAxes, ha='left', va='top',
                  fontsize=7.6, fontweight='bold', color=col, zorder=5)
         axl.text(0.095, yc+PH_FR/2-0.031, textwrap.fill(l['reason'], REASON_WRAP), transform=axl.transAxes, ha='left', va='top', fontsize=5.5,
                  color=TXT, linespacing=1.25, zorder=5)
@@ -405,7 +425,7 @@ def render(cfg, full, wk, path, asof, errors):
     fig.text(right(pt) + 0.008, 0.902, f"{'+' if ch >= 0 else '-'}${abs(ch):,.2f} ({ch/pc*100:+.2f}%) {per}", fontsize=12,
              color=UP if ch >= 0 else DN, fontweight='bold', va='top')
     bcol = UP if cfg['bias'] == 'BULLISH' else DN
-    bt = fig.text(0.985, 0.948, f"  {cfg['badge']}  ", fontsize=10.5, fontweight='bold', color='white', va='center', ha='right',
+    bt = fig.text(0.985, 0.948, f"  {cfg['badge']}  ", fontsize=10.5 if len(cfg['badge']) < 22 else 9.2, fontweight='bold', color='white', va='center', ha='right',
              bbox=dict(boxstyle='round,pad=0.45,rounding_size=0.8', fc=bcol, ec='none'))
     pp = fig.text(0.985, 0.912, f"  {cfg['pattern']}  ·  {npass}/16 confluences  ", fontsize=8.5, color=TXT, va='center', ha='right',
                   bbox=dict(boxstyle='round,pad=0.42,rounding_size=0.8', fc='#1A2C52', ec=CO, lw=0.9))
@@ -417,6 +437,10 @@ def render(cfg, full, wk, path, asof, errors):
         fig.text(lx+0.022, 0.945, lab, fontsize=7, color=TXT, va='center')
         lx += 0.022+0.0043*len(lab)+0.011
     sv = '   ·   '.join(f'SMA {p} {fmt(s_)}' for p, s_ in sma.items())
+    if cfg.get('met_txt'):
+        mt = fig.text(0.985, 0.889, cfg['met_txt'], fontsize=6.6, color=TXT, va='center', ha='right')
+        if mt.get_window_extent(rend).x0 / fw < 0.675:
+            errors.append('header: the trigger note under the pills is too long for the space')
     svt = fig.text(0.45, 0.915, f"{sv}   ·   AVWAP {fmt(full.av.iloc[-1])}", fontsize=6.8, color=MUTED, va='center')
     pl = pp.get_window_extent(rend).x0 / fw - 0.006      # left edge of the pattern pill, with its padding
     if right(svt) > pl or lx > bt.get_window_extent(rend).x0 / fw - 0.006:
@@ -436,12 +460,13 @@ def render(cfg, full, wk, path, asof, errors):
     for l in lv:
         col = RES if l['kind'] == 'R' else SUP
         pct = (l['price']/c-1)*100
-        fig.text(0.285, yy, f"{l['id']} {fmt(l['price'])} {pct:+.1f}%", fontsize=6.2, color=col, fontweight='bold', va='top')
-        fig.text(0.375, yy, l['short'], fontsize=6.2, color=TXT, va='top')
+        fig.text(0.285, yy, f"{l['id']} {lvl_txt(l)} {pct:+.1f}%", fontsize=6.2, color=col, fontweight='bold', va='top')
+        fig.text(0.395, yy, l['short'], fontsize=6.2, color=TXT, va='top')
         yy -= 0.0205
     a14 = atr(full).iloc[-1]
     levels_txt = [('Trigger', cfg['trigger_txt']), ('Invalidation', cfg['inval_txt']), (cfg.get('target_lab', 'Target'), cfg['target_txt']),
-                  ('AVWAP', f"{fmt(full.av.iloc[-1])}, anchored {cfg['av_desc']}"), ('ATR(14)', f"{fmt(a14)} ({a14/c*100:.1f}%)")]
+                  ('AVWAP', f"{fmt(full.av.iloc[-1])} from the {cfg['av_desc']}" + (f"; {cfg['av_ref']}" if cfg.get('av_ref') else '')),
+                  ('ATR(14)', f"{fmt(a14)} ({a14/c*100:.1f}%)")]
     yy = 0.172
     for k_, v_ in levels_txt:
         fig.text(0.655, yy, k_, fontsize=6.2, color=MUTED, va='top'); fig.text(0.71, yy, textwrap.fill(v_, 32), fontsize=6.2, color=TXT, va='top', linespacing=1.3)
@@ -528,6 +553,7 @@ def main():
     ap.add_argument('--tf', required=True, choices=['daily', 'weekly'])
     ap.add_argument('--data', required=True, help='bars for this timeframe (Twelve Data time_series JSON or CSV)')
     ap.add_argument('--weekly-data', help='weekly bars, used by the weekly-S/R confluence on a daily chart (else built from daily)')
+    ap.add_argument('--daily-data', help='daily bars for a weekly chart: its AVWAP (and, with vp_daily, its volume profile) come from them')
     ap.add_argument('--spec', required=True, help='levels, reasons, markers, callout and footer text (JSON)')
     ap.add_argument('--out', required=True, help='PNG path (7680x4320)')
     ap.add_argument('--asof', help='close date printed in the footer (YYYY-MM-DD); weekly bars are labelled by week start')
@@ -551,6 +577,7 @@ def main():
         warnings.append(f"{len(full)} bars: the 200-period SMA needs {need} to run the whole window (daily outputsize 600, weekly 420)")
     if pd.Timestamp(cfg['av_anchor']) < full.datetime.iloc[0]:
         errors.append(f"AVWAP anchor {cfg['av_anchor']} is before the first bar")
+    daily = full if tf == 'Daily' else (load_bars(a.daily_data) if a.daily_data else None)
     df = full.tail(cfg['nbars']).reset_index(drop=True)
     if not errors: check_spec(cfg, df, errors, warnings)
     if a.asof:
@@ -565,7 +592,7 @@ def main():
     fig = None
     if not (errors and not a.force) or a.force:
         try:
-            fig, sc, npass = render(cfg, full.copy(), wk, a.out, asof, errors)
+            fig, sc, npass = render(cfg, full.copy(), wk, a.out, asof, errors, daily)
         except KeyError as e:
             errors.append(f'spec is missing field {e}')
     for w_ in warnings: print('WARNING:', w_, file=sys.stderr)
