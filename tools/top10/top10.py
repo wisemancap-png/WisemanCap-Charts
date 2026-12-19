@@ -317,18 +317,100 @@ class TF:
                                     f'into the {short_money(lo_)}-{short_money(hi_)} {"support" if kind == "S" else "resistance"} ({len(grp)} swings: {dates}), '
                                     f'and closed {"up" if kind == "S" else "down"} at {short_money(c)}.'))
                 break
+        # 5. 20-period SMA reclaim / loss in the last 3 bars, after 8+ of the 10 bars before on the other side
+        #    (Dec 19, Kaushik: "Why are you not calling the change in patterns?": NVDA closed back over its 20-day)
+        s20 = self.full.s20.tail(n).reset_index(drop=True)
+        lab20 = '20-day SMA' if self.tf == 'Daily' else '20-week SMA'
+        s50 = self.full.s50.iloc[-1]
+        def ctx50(above):   # the bigger trend, so a short-term turn is never read on its own
+            if np.isnan(s50) or (c > s50) != above: return ''
+            return f' It is still {"above" if above else "under"} the 50-{"day" if self.tf == "Daily" else "week"} SMA ({short_money(s50)}).'
+        for j in range(max(11, n-3), n):
+            if np.isnan(s20[j]) or np.isnan(s20[j-10]): continue
+            prev = df.close[j-10:j] < s20[j-10:j]
+            if df.close[j] > s20[j] and df.close[j-1] <= s20[j-1] and prev.sum() >= 8 and c > s20.iloc[-1]:
+                out.append(dict(bias='BULLISH', stage='triggered', trigger=float(s20.iloc[-1]), kind='ma20', ref=[], brk=j, cnt=int(prev.sum()),
+                                pattern=f'Reclaimed the {lab20}', inval=df.low[j], inval_txt=f'Close below {money(df.low[j])} ({self.d(j)} low)', target=None,
+                                trig_txt=f'Triggered: {self.d(j)} close {money(df.close[j])} above the {lab20} ({money(s20[j])})',
+                                why=f'{self.d(j)} closed {short_money(df.close[j])}, back above the {lab20} ({short_money(s20[j])}); {int(prev.sum())} of the previous 10 {"days" if self.tf == "Daily" else "weeks"} had closed below it.' + ctx50(False)))
+            if df.close[j] < s20[j] and df.close[j-1] >= s20[j-1] and (~prev).sum() >= 8 and c < s20.iloc[-1]:
+                out.append(dict(bias='BEARISH', stage='triggered', trigger=float(s20.iloc[-1]), kind='ma20', ref=[], brk=j, cnt=int((~prev).sum()),
+                                pattern=f'Lost the {lab20}', inval=df.high[j], inval_txt=f'Close above {money(df.high[j])} ({self.d(j)} high)', target=None,
+                                trig_txt=f'Triggered: {self.d(j)} close {money(df.close[j])} below the {lab20} ({money(s20[j])})',
+                                why=f'{self.d(j)} closed {short_money(df.close[j])}, below the {lab20} ({short_money(s20[j])}); {int((~prev).sum())} of the previous 10 {"days" if self.tf == "Daily" else "weeks"} had closed above it.' + ctx50(True)))
+        # 6. sweep and rebound / sweep and reject (a failed breakdown or breakout) in the last 3 bars: the bar ran
+        #    past the lowest low (highest high) of the 3 bars before it and closed back inside, in the strong half of
+        #    its range. Triggered once a close clears the high (low) of the bar before the sweep.
+        for j in range(max(4, n-3), n):
+            prior = df.iloc[j-3:j]
+            rng = df.high[j] - df.low[j]
+            if rng <= 0: continue
+            lowp, hip = prior.low.min(), prior.high.max()
+            li, hi_i = int(prior.low.idxmin()), int(prior.high.idxmax())
+            if df.low[j] < lowp and df.close[j] > lowp and (df.close[j] - df.low[j]) >= 0.5*rng and c > lowp and df.low[j:].min() >= df.low[j]:
+                trig = df.high[j-1]
+                done = [k for k in range(j, n) if df.close[k] > trig]
+                k = done[0] if done else None
+                out.append(dict(bias='BULLISH', stage='triggered' if k is not None else 'forming', trigger=float(trig), kind='sweep', ref=[li, j], brk=k, sweep=j,
+                                pattern='Sweep and rebound', inval=df.low[j], inval_txt=f'Close below {money(df.low[j])} (sweep low)', target=None,
+                                trig_txt=(f'Triggered: {self.d(k)} close above {money(trig)} (pre-sweep high)' if k is not None
+                                          else f'Close above {money(trig)} (pre-sweep high)'),
+                                why=f'{self.d(j)} swept the {self.d(li)} low ({short_money(lowp)}), dipping to {short_money(df.low[j])}, and closed back above it at {short_money(df.close[j])}.'))
+            if df.high[j] > hip and df.close[j] < hip and (df.high[j] - df.close[j]) >= 0.5*rng and c < hip and df.high[j:].max() <= df.high[j]:
+                trig = df.low[j-1]
+                done = [k for k in range(j, n) if df.close[k] < trig]
+                k = done[0] if done else None
+                out.append(dict(bias='BEARISH', stage='triggered' if k is not None else 'forming', trigger=float(trig), kind='sweep', ref=[hi_i, j], brk=k, sweep=j,
+                                pattern='Sweep and reject', inval=df.high[j], inval_txt=f'Close above {money(df.high[j])} (sweep high)', target=None,
+                                trig_txt=(f'Triggered: {self.d(k)} close below {money(trig)} (pre-sweep low)' if k is not None
+                                          else f'Close below {money(trig)} (pre-sweep low)'),
+                                why=f'{self.d(j)} swept the {self.d(hi_i)} high ({short_money(hip)}), running to {short_money(df.high[j])}, and closed back under it at {short_money(df.close[j])}.'))
         return out
 
+    def event(self, s):
+        """Window index of the bar that made the setup what it is now: the trigger, the sweep or test, or the last swing."""
+        if s.get('brk') is not None: return s['brk']
+        if s.get('sweep') is not None: return s['sweep']
+        return max(s['ref']) if s['ref'] else len(self.df) - 1
+
+    def status(self, s):
+        """Where an earlier setup stands at today's close, in a few words: holding, tested, failing, target reached, void."""
+        df, c, a = self.df, self.c, self.atr
+        b = 1 if s['bias'] == 'BULLISH' else -1
+        e = self.event(s)
+        after = df.iloc[e:]
+        if s['stage'] != 'triggered':
+            if (c - s['inval']) * b < 0: return 'void, price went through its invalidation'
+            return 'still forming, not triggered'
+        tgt = s.get('target')
+        if tgt is not None and ((after.high.max() >= tgt) if b > 0 else (after.low.min() <= tgt)):
+            ti = int((after.high >= tgt).idxmax() if b > 0 else (after.low <= tgt).idxmax())
+            back = (c - tgt) * b < 0
+            return f'target {money(tgt)} reached {self.d(ti)}' + ('; price has pulled back since' if back and b > 0 else
+                                                                   '; price has bounced since' if back else '')
+        if (c - s['inval']) * b < 0: return f'failed: price closed through {money(s["inval"])}'
+        if (c - s['trigger']) * b < 0: return f'failing: price is back {"under" if b > 0 else "over"} the {money(s["trigger"])} trigger'
+        if abs(c - s['trigger']) <= a: return f'being tested: price is back near the {money(s["trigger"])} trigger'
+        return 'holding'
+
     def best(self, pattern=None, bias=None):
-        best = None
-        for s in self.setups():
-            if pattern and (s['pattern'] != pattern or s['bias'] != bias): continue
+        """The setup to lead with. Dec 19 rule (Kaushik): re-read the pattern from the latest bars every run and lead
+        with the NEWEST setup (reclaim, sweep, reversal, breakout ...), never a stale label; the strongest older
+        pattern is kept underneath with where it stands now (s['prior'])."""
+        all_s = self.setups()
+        for s in all_s:
             n16, passed, cfg = self.score(s['bias'], s['trigger'])
             s.update(score=int(n16), passed=passed, cfg=cfg)
-            key = (s['score'], -STAGE_RANK[s['stage']], -abs(self.c - s['trigger'])/self.c)
-            if best is None or key > best[0]:
-                best = (key, s)
-        return best[1] if best else None
+        pick = [s for s in all_s if not pattern or (s['pattern'] == pattern and s['bias'] == bias)]
+        if not pick: return None
+        lead = max(pick, key=lambda s: (self.event(s), s['score'], -STAGE_RANK[s['stage']], -abs(self.c - s['trigger'])/self.c))
+        older = [s for s in all_s if s is not lead and s['pattern'] != lead['pattern'] and self.event(s) < self.event(lead)]
+        if older:
+            o = max(older, key=lambda s: (s['kind'] in ('double', 'breakout', 'breakdown', 'ma'), s['score'], self.event(s)))
+            when = self.d(o['brk']) if o.get('brk') is not None else self.d(self.event(o))
+            lead['prior'] = dict(pattern=o['pattern'], bias=o['bias'], when=when, stage=o['stage'], status=self.status(o),
+                                 text=f"Earlier: {o['pattern'][0].lower() + o['pattern'][1:]} ({o['bias'].lower()}, {when}): {self.status(o)}.")
+        return lead
 
 
 # ------------------------------------------------------------------ levels with reasons
@@ -518,18 +600,26 @@ def make_spec(sym, t, s, asof_label, short_callout=False, ypad=None):
     months = round(n/21) if t.tf == 'Daily' else round(n/52, 1)
     vp_label = f'chart window ({months} mo)' if t.tf == 'Daily' else f'chart window ({months:g} yr)'
     stage_txt = {'triggered': 'triggered', 'testing': 'testing the level now', 'forming': 'forming, not triggered yet'}[stage]
-    why = s['why'][0].upper() + s['why'][1:] + f" Stage: {stage_txt}. Fails on a {inval_short(s['inval_txt'])}."
-    while len(dc.textwrap.wrap(why, 62)) > dc.WHY_MAX_LINES - 3:
-        why = dc.textwrap.shorten(why, len(why) - 20, placeholder='.')
+    head = s['why'][0].upper() + s['why'][1:]
+    tail = f" Stage: {stage_txt}. Fails on a {inval_short(s['inval_txt'])}." + (' ' + s['prior']['text'] if s.get('prior') else '')
+    why = head + tail
+    while len(dc.textwrap.wrap(why, 62)) > dc.WHY_MAX_LINES - 3 and len(head) > 40:   # trim the pattern's own detail, never the stage or the earlier pattern
+        head = dc.textwrap.shorten(head, len(head) - 20, placeholder='.')
+        why = head + tail
     # callout: points at the bar that matters (break, second low/high, or the test), box placed by draw_chart
     at_i = s['brk'] if s.get('brk') is not None else (s['ref'][1] if len(s['ref']) > 1 else n-1)
-    at_p = df.high[at_i] if (bull and s['kind'] in ('breakout', 'ma')) else (df.low[at_i] if bull else df.high[at_i])
+    if s['kind'] == 'sweep':
+        at_i = s['sweep']
+    at_p = df.high[at_i] if (bull and s['kind'] in ('breakout', 'ma', 'ma20')) else (df.low[at_i] if bull else df.high[at_i])
     if s['kind'] == 'double':
         at_i = s['ref'][1]; at_p = df.low[at_i] if bull else df.high[at_i]
     co_lines = [s['pattern'] + (f" ({stage} {t.d(s['brk'])})" if stage == 'triggered' else f' ({stage})')]
     co_lines += wrap_lines('Why: ' + callout_why(t, s), 46)
     if not short_callout:
         co_lines += wrap_lines(f"Trigger {short_money(s['trigger'])}; fails on a {inval_short(s['inval_txt'])}", 46)
+    if s.get('prior'):
+        p = s['prior']
+        co_lines += wrap_lines(f"Earlier: {p['pattern'][0].lower() + p['pattern'][1:]}, {p['status'].split(':')[0].split(',')[0]}", 46)
     spec = {
         'sym': sym, 'tf': t.tf, 'nbars': n, 'vp_bars': n, 'vp_label': vp_label,
         'bias': s['bias'], 'badge': badge, 'pattern': s['pattern'],
@@ -565,6 +655,13 @@ def callout_why(t, s):
     if k == 'ma':
         lab = '200-day SMA' if t.tf == 'Daily' else '200-week SMA'
         return f"{t.d(s['brk'])} closed {'back above' if bull else 'below'} the {lab}; {s['cnt']} of the prior 20 {unit}s closed {'under' if bull else 'over'} it."
+    if k == 'ma20':
+        lab = '20-day SMA' if t.tf == 'Daily' else '20-week SMA'
+        return f"{t.d(s['brk'])} closed {'back above' if bull else 'below'} the {lab}; {s['cnt']} of the prior 10 {unit}s closed {'under' if bull else 'over'} it."
+    if k == 'sweep':
+        j = s['sweep']
+        return (f"{t.d(j)} {'dipped under' if bull else 'ran over'} the {t.d(s['ref'][0])} {'low' if bull else 'high'} "
+                f"({short_money(df.low[s['ref'][0]] if bull else df.high[s['ref'][0]])}) and closed back {'above' if bull else 'below'} it.")
     return f"{t.d(s['brk'])} tested {'support' if bull else 'resistance'} at {short_money(s['trigger'])} ({len(s['ref'])} earlier swings) and closed {'up' if bull else 'down'}."
 
 
