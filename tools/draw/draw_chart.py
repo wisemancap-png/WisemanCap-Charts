@@ -82,6 +82,17 @@ def rsi(c, n=14):
     return 100 - 100/(1+up/dn)
 
 
+def macd(c, f=12, s_=26, sig=9):
+    m = c.ewm(span=f, adjust=False).mean() - c.ewm(span=s_, adjust=False).mean()
+    return m, m.ewm(span=sig, adjust=False).mean()
+
+
+def cmf(df, n=20):
+    rng = (df.high - df.low).replace(0, np.nan)
+    mfv = (((df.close - df.low) - (df.high - df.close)) / rng).fillna(0) * df.volume
+    return mfv.rolling(n).sum() / df.volume.rolling(n).sum()
+
+
 def atr(df, n=14):
     tr = pd.concat([df.high-df.low, (df.high-df.close.shift()).abs(), (df.low-df.close.shift()).abs()], axis=1).max(axis=1)
     return tr.ewm(alpha=1/n, adjust=False).mean()
@@ -275,7 +286,7 @@ def render(cfg, full, wk, path, asof, errors):
     axl = fig.add_axes([PILLX, PB, PILLW, PH], facecolor='none'); axl.set_axis_off(); axl.set_xlim(0, 1); axl.set_ylim(0, 1)
 
     lv = cfg['levels']
-    ymin = min([df.low.min()]+[l['lo'] for l in lv]); ymax = max([df.high.max()]+[l['hi'] for l in lv])
+    ymin = min([df.low.min(), poc]+[l['lo'] for l in lv]); ymax = max([df.high.max(), poc]+[l['hi'] for l in lv])
     pad = (ymax-ymin)*cfg.get('ypad', 0.05); ax.set_ylim(ymin-pad, ymax+pad)   # ypad: extra headroom for the callout (default 0.05)
     ax.set_xlim(-1, n+3)
     y0, y1 = ax.get_ylim()
@@ -372,30 +383,45 @@ def render(cfg, full, wk, path, asof, errors):
     axl.add_patch(Rectangle((0.06, yc-PH_FR/2+0.004), 0.012, PH_FR-0.008, color=GOLD, transform=axl.transAxes, zorder=4, lw=0))
     axl.text(0.095, yc+PH_FR/2-0.011, f"POC  {fmt(poc)}  {(poc/c-1)*100:+.1f}%", transform=axl.transAxes, ha='left', va='top',
              fontsize=7.6, fontweight='bold', color=GOLD, zorder=5)
-    axl.text(0.095, yc+PH_FR/2-0.031, textwrap.fill(f"Point of control: the price with the most volume traded over the chart window ({win}). "
+    axl.text(0.095, yc+PH_FR/2-0.031, textwrap.fill(f"Point of control: the price with the most volume traded over {cfg.get('vp_desc') or f'the chart window ({win})'}. "
              f"The yellow bar on the volume profile.", REASON_WRAP), transform=axl.transAxes, ha='left', va='top', fontsize=5.5,
              color=TXT, linespacing=1.25, zorder=5)
     fig.add_artist(ConnectionPatch(xyA=(0.06, yc), coordsA=axl.transAxes, xyB=(1.0/1.05+0.004, centers[k]), coordsB=axp.transData,
                                    arrowstyle='-|>', mutation_scale=6, color=GOLD, lw=0.8, zorder=4, shrinkB=0))
 
     # header
-    fig.text(0.045, 0.962, cfg['sym'], fontsize=34, fontfamily='DejaVu Serif', fontweight='bold', color=TXT, va='top')
-    fig.text(0.046, 0.902, f"{cfg['tf']}  ·  {fmt(c)}", fontsize=12, color=MUTED, va='top')
+    rend = fig.canvas.get_renderer()
+    fw = fig.get_window_extent(rend).width
+    right = lambda t_: t_.get_window_extent(rend).x1 / fw
+    st = fig.text(0.045, 0.962, cfg['sym'], fontsize=34, fontfamily='DejaVu Serif', fontweight='bold', color=TXT, va='top')
+    if cfg.get('name'):
+        nm = cfg['name'] + (f"  ·  {cfg['exchange']}" if cfg.get('exchange') else '')
+        nt = fig.text(right(st) + 0.012, 0.936, nm, fontsize=10, color=MUTED, va='center')
+        while right(nt) > 0.435 and len(nm) > 12:
+            nm = nm[:-4].rstrip(' ·,') + '…'; nt.set_text(nm)
+    pt = fig.text(0.046, 0.902, f"{cfg['tf']}  ·  {fmt(c)}", fontsize=12, color=MUTED, va='top')
+    pc = full.close.iloc[-2]; ch = c - pc
+    per = {'Daily': 'on the day', 'Weekly': 'on the week'}.get(cfg['tf'], '')
+    fig.text(right(pt) + 0.008, 0.902, f"{'+' if ch >= 0 else '-'}${abs(ch):,.2f} ({ch/pc*100:+.2f}%) {per}", fontsize=12,
+             color=UP if ch >= 0 else DN, fontweight='bold', va='top')
     bcol = UP if cfg['bias'] == 'BULLISH' else DN
-    fig.text(0.155, 0.948, f"  {cfg['badge']}  ", fontsize=10.5, fontweight='bold', color='white', va='center',
+    bt = fig.text(0.985, 0.948, f"  {cfg['badge']}  ", fontsize=10.5, fontweight='bold', color='white', va='center', ha='right',
              bbox=dict(boxstyle='round,pad=0.45,rounding_size=0.8', fc=bcol, ec='none'))
-    fig.text(0.155, 0.912, f"  {cfg['pattern']}  ·  {npass}/16  ", fontsize=8.5, color=TXT, va='center',
-             bbox=dict(boxstyle='round,pad=0.42,rounding_size=0.8', fc='#1A2C52', ec=CO, lw=0.9))
+    pp = fig.text(0.985, 0.912, f"  {cfg['pattern']}  ·  {npass}/16 confluences  ", fontsize=8.5, color=TXT, va='center', ha='right',
+                  bbox=dict(boxstyle='round,pad=0.42,rounding_size=0.8', fc='#1A2C52', ec=CO, lw=0.9))
     items = [('SMA 20', SMA_COL[20], '-'), ('SMA 50', SMA_COL[50], '-'), ('SMA 200', SMA_COL[200], '-'),
              (cfg['av_leg'], AV, '-'), ('Trigger', TRIG, '--')]
-    lx = 0.47
+    lx = 0.45
     for lab, col, ls in items:
         fig.add_artist(matplotlib.lines.Line2D([lx, lx+0.018], [0.945, 0.945], color=col, lw=1.6, ls=ls, transform=fig.transFigure))
         fig.text(lx+0.022, 0.945, lab, fontsize=7, color=TXT, va='center')
-        lx += 0.022+0.0043*len(lab)+0.016
+        lx += 0.022+0.0043*len(lab)+0.011
     sv = '   ·   '.join(f'SMA {p} {fmt(s_)}' for p, s_ in sma.items())
-    fig.text(0.47, 0.915, f"{sv}   ·   AVWAP {fmt(full.av.iloc[-1])}", fontsize=6.8, color=MUTED, va='center')
-    fig.text(0.47, 0.893, '▲ bounce at a level   ▼ rejected at a level   (marked on the candle that tested it)', fontsize=6.2, color=MUTED, va='center')
+    svt = fig.text(0.45, 0.915, f"{sv}   ·   AVWAP {fmt(full.av.iloc[-1])}", fontsize=6.8, color=MUTED, va='center')
+    pl = pp.get_window_extent(rend).x0 / fw - 0.006      # left edge of the pattern pill, with its padding
+    if right(svt) > pl or lx > bt.get_window_extent(rend).x0 / fw - 0.006:
+        errors.append('header: the verdict pills would cover the indicator legend; shorten the pattern name')
+    fig.text(0.45, 0.893, '▲ bounce at a level   ▼ rejected at a level   (marked on the candle that tested it)', fontsize=6.2, color=MUTED, va='center')
 
     # footer
     fig.add_artist(Rectangle((0, 0), 1, 0.215, color=PANEL, transform=fig.transFigure, zorder=0))
@@ -414,16 +440,20 @@ def render(cfg, full, wk, path, asof, errors):
         fig.text(0.375, yy, l['short'], fontsize=6.2, color=TXT, va='top')
         yy -= 0.0205
     a14 = atr(full).iloc[-1]
-    levels_txt = [('Trigger', cfg['trigger_txt']), ('Invalidation', cfg['inval_txt']), ('Target', cfg['target_txt']),
+    levels_txt = [('Trigger', cfg['trigger_txt']), ('Invalidation', cfg['inval_txt']), (cfg.get('target_lab', 'Target'), cfg['target_txt']),
                   ('AVWAP', f"{fmt(full.av.iloc[-1])}, anchored {cfg['av_desc']}"), ('ATR(14)', f"{fmt(a14)} ({a14/c*100:.1f}%)")]
     yy = 0.172
     for k_, v_ in levels_txt:
         fig.text(0.655, yy, k_, fontsize=6.2, color=MUTED, va='top'); fig.text(0.71, yy, textwrap.fill(v_, 32), fontsize=6.2, color=TXT, va='top', linespacing=1.3)
         yy -= 0.0185 * len(textwrap.wrap(v_, 32))
     vol20 = full.volume.iloc[-21:-1].mean(); r14 = rsi(full.close).iloc[-1]
-    flows = [('Last bar vol', f"{full.volume.iloc[-1]/1e6:.1f}M = {full.volume.iloc[-1]/vol20:.1f}× 20-bar avg" + (cfg.get('vol_note', ''))),
-             ('Big bar', cfg['bigbar']),
-             ('Value area', f"{fmt(val)} – {fmt(vah)}"), ('POC', fmt(poc)), ('RSI(14)', f"{r14:.0f}")]
+    m_, sg_ = macd(full.close); cm = cmf(full).iloc[-1]; roc12 = (c/full.close.iloc[-13]-1)*100
+    flows = [('Volume', (f"{full.volume.iloc[-1]/1e9:.2f}B" if full.volume.iloc[-1] >= 1e9 else f"{full.volume.iloc[-1]/1e6:.1f}M") + f" = {full.volume.iloc[-1]/vol20:.2f}× 20-bar avg" + (cfg.get('vol_note', ''))),
+             ('RSI(14)', f"{r14:.1f}" + (' (overbought)' if r14 >= 70 else ' (oversold)' if r14 <= 30 else '')),
+             ('MACD', f"{m_.iloc[-1]:.2f}, signal {sg_.iloc[-1]:.2f}" + (' (above)' if m_.iloc[-1] > sg_.iloc[-1] else ' (below)')),
+             ('CMF(20)', f"{cm:+.2f} ({'money flowing in' if cm > 0.05 else 'money flowing out' if cm < -0.05 else 'flat'})"),
+             ('ROC(12)', f"{roc12:+.1f}% over 12 bars"),
+             ('Value area', f"{fmt(val)} – {fmt(vah)}"), ('POC', fmt(poc))]
     yy = 0.172
     for k_, v_ in flows:
         fig.text(0.83, yy, k_, fontsize=6.2, color=MUTED, va='top')

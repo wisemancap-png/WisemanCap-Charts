@@ -61,3 +61,15 @@ window is widened; projections are used only as a last resort.
 `top10.py`: 0 ok, 2 fewer than ten charts could be drawn.
 `publish_top10.py`: 0 live and verified, 1 failed before push (nothing changed),
 2 push failed (nothing changed), 3 pushed but not yet visible after waiting.
+
+## Dec 19 2026 rules (Kaushik: "Yes, make those changes", "I want to make the best charts")
+- Levels: recent first. Within the last 63 daily / 26 weekly bars: highs (lows) not taken out since, bounce
+  closing highs (drop closing lows) no later bar has closed beyond, this bar's own high (low), the 200 SMA, and
+  the lead setup's own trigger close. Older swing zones fill in only after those. Levels sit at least
+  min(0.6 ATR, 3% of price) apart. Watchlist: exactly 2 above and 2 below; Top 10 keeps 3+1.
+- Stage: a sweep or a 20-period SMA reclaim (loss) is PENDING until a close clears the closing high (low) of the
+  last bounce before it (`confirm_level`), e.g. NVDA weekly needs a weekly close above $150.49. The chart says
+  "pending" (the code still stores `forming`).
+- Volume profile and POC: last 2 years (`VP_BARS`). AVWAP: from the latest major pivot (52-week high or low,
+  whichever came last, at least 5 bars old), e.g. NVDA from the Oct 2026 high.
+- Company names: `names.json` (Massive reference tickers, cleaned by hand). Add a symbol there when the scan list grows.

@@ -54,7 +54,8 @@ Working examples are in `specs/2026-11-27/` (all four approved charts) and `spec
 |---|---|
 | `sym`, `tf` | Ticker and `"Daily"` or `"Weekly"`. They must match `--symbol` and `--tf`. |
 | `nbars` | Bars in the chart window. Daily needs at least 1 year, weekly 2 to 3 years, and more if a level's origin is older, so the chart shows where every level comes from. |
-| `vp_bars`, `vp_label` | Bars used for the volume profile, and its label. The text in brackets is the span, e.g. `"chart window (15 mo)"`. |
+| `vp_bars`, `vp_label`, `vp_desc` | Bars used for the volume profile, its label (text in brackets is the span) and, optionally, the words the POC box uses for the window. Since Dec 19 2026 the scans use the last 2 years: `vp_bars` 504 daily / 104 weekly, `"last 2 yr (104 weeks)"`, `"the last 2 years"`. The y-axis always includes the POC. |
+| `name`, `exchange` | Optional. Company name and exchange shown beside the ticker (from tools/top10/names.json). |
 | `ypad` | Optional. Space above and below the price range as a share of it (default 0.05). Raise it (e.g. 0.15) to make room for the callout box on a crowded chart. |
 | `bias`, `badge` | `BULLISH` or `BEARISH`, and the badge text (e.g. `"BULLISH · PENDING"`). |
 | `pattern` | Pattern name shown under the badge. |
@@ -62,8 +63,8 @@ Working examples are in `specs/2026-11-27/` (all four approved charts) and `spec
 | `av_anchor`, `av_label`, `av_leg`, `av_desc` | AVWAP anchor date, plus its chart label, legend text and the description in the LEVELS panel. |
 | `gap_near`, `retest`, `htf_ok` | True or false for the three confluences the data alone can't decide: open gap nearby, retest of a broken level, higher-timeframe trend agrees. The other 13 are computed. |
 | `why` | WHY panel text, 5 lines at most. The passing confluences are added after it. |
-| `trigger_txt`, `inval_txt`, `target_txt` | LEVELS panel lines. |
-| `bigbar`, `vol_note` | FLOWS panel: the biggest-volume bar, and a note added to the last bar's volume (e.g. `" (half-day)"`). |
+| `trigger_txt`, `inval_txt`, `target_txt`, `target_lab` | LEVELS panel lines; `target_lab` (default `"Target"`) is `"Next tests"` when the line lists the next levels. |
+| `bigbar`, `vol_note` | `vol_note` is added to the last bar's volume (e.g. `" (half-day)"`). `bigbar` is kept in specs but no longer printed: since Dec 19 2026 FLOWS shows volume vs its 20-bar average, RSI(14), MACD(12,26,9) and its signal, CMF(20) money flow, ROC(12), the value area and the POC. |
 | `asof` | Optional footer date, the same as `--asof`. |
 
 ### `callout`
@@ -143,3 +144,9 @@ from the second source by more than 15%. Alpha Vantage `GLOBAL_QUOTE` field `06.
 This is a copy of `/mnt/project-files/charts/draw/` for runs that can't read the shared folder, kept in step with it.
 The saved price data in `test_data/` is not copied here, because this repo is public, so `test_regen.sh` only runs from
 the shared folder. Never commit price data to this repo.
+
+## Header (Dec 19 2026)
+Left: ticker, company name and exchange, then the timeframe, close and the period's change in $ and %
+(e.g. `+$13.69 (+10.73%) on the week`). Middle: line legend and indicator values. Right: the verdict pills,
+bias and stage (`BULLISH · PENDING` / `TRIGGERED` / `TESTING`) and the pattern with its confluence count. The
+drawer fails the chart if the pills would cover the legend.
