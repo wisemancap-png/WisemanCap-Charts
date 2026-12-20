@@ -49,12 +49,13 @@ def build_levels(t, s):
         chosen, sec = [], []
         for x in pool:
             z = x['_z']
+            if any(x['lo'] <= y['hi'] and x['hi'] >= y['lo'] for y in chosen): continue   # Dec 20: primary zones never overlap
             if len(chosen) < NEED[side]:
                 if 'reason' not in x:
                     reason, sh, marks, _ = describe(t, z, side, extras_for(z, side))
                     x.update(reason=reason, short=sh, marks=marks)
                 chosen.append(x)
-            else:
+            elif not any(x['lo'] <= y['hi'] and x['hi'] >= y['lo'] for y in chosen):   # Dec 20: a secondary zone never overlaps a primary one
                 sec.append(dict(kind=side, price=x['price'], lo=x['lo'], hi=x['hi'], short=x['short'].split('; ')[0], _z=z))
         if len(chosen) < NEED[side]:
             complete = False
@@ -289,14 +290,17 @@ def main():
             if os.path.exists(os.path.join(a.work, 'out', f'{sym}_{tf.lower()}.png')) and os.environ.get('SKIP_DONE'):
                 continue
             try:
-                t = T.TF(full.copy(), wk, tf, 469 if tf == 'Daily' else None, daily=d600)   # watchlist daily: ~22 months, as the live set
+                nb0 = 469 if tf == 'Daily' else None   # watchlist daily: ~22 months, as the live set
+                if tf == 'Daily' and len(full) > 260 and full.high.tail(469).max() > 4*full.close.iloc[-1]:
+                    nb0 = 252   # Dec 20 (audit: FIG): a listing spike 4x+ the price would squeeze today's candles flat; show 1Y
+                t = T.TF(full.copy(), wk, tf, nb0, daily=d600)
                 s = t.best() or fallback(t)
             except Exception as ex:
                 r_ = dict(symbol=sym, tf=tf, rc=9, error=f'setup failed: {ex!r}'[:300]); print(json.dumps(r_), flush=True); results.append(r_); continue
             if s is None:
                 results.append(dict(symbol=sym, tf=tf, error='no setup and no level')); continue
             _, _, _, complete = build_levels(t, s)
-            if not complete:
+            if not complete and nb0 != 252:   # the spike case keeps its 1Y window
                 for nb in ((int(T.NB[tf]*1.5), 600) if tf == 'Daily' else (int(T.NB[tf]*1.5), T.NB[tf]*2, len(t.full))):
                     nb = min(nb, len(t.full))
                     t2 = T.TF(t.full.copy(), t.wk, tf, nb, daily=t.daily)

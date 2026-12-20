@@ -84,7 +84,7 @@ def money(p):
 
 
 def short_money(p):
-    return f'{p:,.2f}' if p < 1000 else f'{p:,.0f}'
+    return f'{p:,.2f}'   # Dec 20 (audit): cents at every price, so text and zones agree above $1,000 too
 
 
 def load_daily(path, volumes=None, sym=None):
@@ -471,8 +471,13 @@ class TF:
         # Dec 20 (audit): "being tested" only when price is actually back at the trigger
         last = len(df) - 1
         reach = (df.low[last] <= s['trigger'] + 0.25*a) if b > 0 else (df.high[last] >= s['trigger'] - 0.25*a)
-        if abs(c - s['trigger']) <= 0.5*a or reach: return f'being tested: price is back near the {money(s["trigger"])} trigger'
-        return 'holding'
+        rev = None
+        if s.get('kind') in ('breakout', 'breakdown') and s.get('brk') is not None:
+            rv = [k for k in range(s['brk']+1, len(df)) if (df.close[k] - s['trigger'])*b < 0]
+            rev = rv[0] if rv else None
+        tail_ = f' after reversing {self.d(rev)}' if rev is not None else ''   # kept in the short form too
+        if abs(c - s['trigger']) <= 0.5*a or reach: return f'being tested{tail_}: price is back near the {money(s["trigger"])} trigger'
+        return 'holding' + tail_
 
     def lifecycle(self, s):
         """Dec 20 (audit): early trigger, confirmation and where it stands now, each with its date.
@@ -593,7 +598,8 @@ def group_points(pts, side, a):
         lo, hi = min(prices), max(prices)
         if hi - lo < 0.0015*hi:
             lo, hi = lo*0.999, hi*1.001
-        recent = max(g, key=lambda x: (x[1], x[2] == 'sma200'))
+        # the zone's line sits at the point its label names first: an early-trigger level if it has one (Dec 20 audit)
+        recent = max(g, key=lambda x: (x[2].startswith('early_'), x[1], x[2] == 'sma200'))
         price = recent[0]
         lv.append(dict(lo=round(lo, 2), hi=round(hi, 2), price=round(min(max(price, lo), hi), 2), src=g))
     return lv
