@@ -957,7 +957,7 @@ def build(a):
     keep = {}
     for sym in syms:
         try:
-            daily = load_daily(os.path.join(a.bars, sym + '.csv'), volumes, sym)
+            daily = add_vwap(load_daily(os.path.join(a.bars, sym + '.csv'), volumes, sym), os.path.join(a.vwap, sym + '.csv') if a.vwap else None)
         except Exception as e:
             skipped.append(f'{sym}: unreadable ({e})'); continue
         if daily.datetime.iloc[-1].date() != asof:
@@ -1014,7 +1014,7 @@ def build(a):
                 if build_levels(t, s)[3] or nb == len(t.full): break
         wk_last = None
         if tf == 'Weekly':
-            daily = load_daily(os.path.join(a.bars, sym + '.csv'), volumes, sym)
+            daily = add_vwap(load_daily(os.path.join(a.bars, sym + '.csv'), volumes, sym), os.path.join(a.vwap, sym + '.csv') if a.vwap else None)
             wk_last = last_close_of_week(daily, t.df.datetime.iloc[-1]).date()
             week_label = 'Week ending ' + wk_last.strftime('%A, %B %-d, %Y')
         sp = os.path.join(a.work, 'specs', f'{sym}_{tf.lower()}.json')
@@ -1085,6 +1085,7 @@ def main():
     b.add_argument('--asof', required=True)
     b.add_argument('--work', required=True)
     b.add_argument('--volumes')
+    b.add_argument('--vwap', help='folder of <SYM>.csv (date,vw): each session\'s VWAP from Massive daily bars; the AVWAP uses it')
     b.add_argument('--n', type=int, default=10)
     b.add_argument('--symbols', help='comma list, for testing')
     b.add_argument('--week-done', choices=['yes', 'no'], help='override: is asof the last trading day of its week?')
