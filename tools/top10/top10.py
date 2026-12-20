@@ -45,7 +45,7 @@ REASON_LINES = 3                             # draw_chart allows 4; 3 always fit
 STAGE_RANK = {'triggered': 0, 'testing': 1, 'forming': 2}
 # Dec 19 2026 rules (Kaushik, "Yes, make those changes" / "I want to make the best charts"):
 STAGE_SHOW = {'triggered': 'triggered', 'testing': 'testing', 'forming': 'pending'}   # what the chart says
-VP_BARS = {'Daily': 504, 'Weekly': 104}      # volume profile / POC over the last 2 years
+VP_BARS = {'Daily': 252, 'Weekly': 504}      # volume profile / POC: 1 year on daily charts, 2 years on weekly (daily bars)
 RECENT = {'Daily': 63, 'Weekly': 26}         # bars that count as recent for levels (about 3 and 6 months)
 PER = {'Daily': 'daily', 'Weekly': 'weekly'}
 NAMES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'names.json'))) \
@@ -114,10 +114,20 @@ def weekly_from_daily(daily, include_last_week):
 
 def write_csv(df, path):
     d = df.sort_values('datetime', ascending=False)
+    vw = 'vwap' in d.columns
     with open(path, 'w') as f:
-        f.write('datetime;open;high;low;close;volume\n')
+        f.write('datetime;open;high;low;close;volume' + (';vwap' if vw else '') + '\n')
         for r in d.itertuples():
-            f.write(f'{r.datetime.strftime("%Y-%m-%d")};{r.open:.5f};{r.high:.5f};{r.low:.5f};{r.close:.5f};{int(r.volume)}\n')
+            f.write(f'{r.datetime.strftime("%Y-%m-%d")};{r.open:.5f};{r.high:.5f};{r.low:.5f};{r.close:.5f};{int(r.volume)}'
+                    + ((';' + ('' if pd.isna(r.vwap) else f'{r.vwap:.4f}')) if vw else '') + '\n')
+
+
+def add_vwap(df, path):
+    """Each session's own VWAP (Massive daily bars, "vw"), from a CSV date,vw. The AVWAP uses it where present."""
+    if not path or not os.path.exists(path): return df
+    v = pd.read_csv(path); v['datetime'] = pd.to_datetime(v['date'])
+    df = df.drop(columns=['vwap'], errors='ignore').merge(v[['datetime', 'vw']].rename(columns={'vw': 'vwap'}), on='datetime', how='left')
+    return df
 
 
 def vol_ratio(df):
@@ -238,7 +248,7 @@ class TF:
         anchor, _ = self.avwap_anchor(bias)
         av = self.av_value(anchor)
         if self._vp is None:
-            src, nb = (self.daily, VP_BARS['Daily']) if self.daily is not None else (self.full, VP_BARS[self.tf])
+            src, nb = (self.daily, VP_BARS[self.tf]) if self.daily is not None else (self.full, VP_BARS[self.tf] // (5 if self.tf == 'Weekly' else 1))
             self._vp = dc.vprofile(src.tail(nb), 60)
         bins, v, poc, val, vah = self._vp
         sma = {p: self.full[f's{p}'].iloc[-1] for p in (20, 50, 200) if not np.isnan(self.full[f's{p}'].iloc[-1])}
@@ -574,6 +584,15 @@ def candidate_levels(t, side, s=None):
     # Dec 19 (Kaushik): "Show the nearest meaningful level first ... Keep $143.44–$143.73 as the first resistance
     # zone. Keep $134.57 as the daily setup's fail level". So: the nearest zone, then the zone that decides the
     # setup (its trigger on the setup's side, its fail level on the other side), then recent, then older zones.
+    dd = t.daily if t.daily is not None else t.full
+    tail = dd.iloc[-RECENT['Daily']-1:-1]
+    for z in allz:
+        for r in tail.itertuples():
+            x = r.high if side == 'R' else r.low
+            if z['lo']*0.997 <= x <= z['hi']*1.003 and ((r.close < z['lo']) if side == 'R' else (r.close > z['hi'])) \
+                    and max(z['hi'], x) - min(z['lo'], x) <= 0.03*z['price']:
+                z.setdefault('dtouch', []).append((float(x), r.datetime))
+                z['lo'], z['hi'] = round(min(z['lo'], x), 2), round(max(z['hi'], x), 2)
     front = [min(allz, key=lambda z: abs(z['price'] - c))]
     if s:
         bull = s['bias'] == 'BULLISH'
@@ -607,6 +626,19 @@ def recent_parts(t, src, side):
         if older:
             p0 += f"; {'no close above it' if side == 'R' else 'no close below it'} since"
         parts.append(p0[0].upper() + p0[1:])
+    return _recent_extra(t, src, side, parts, short)
+
+
+def touch_parts(t, z, side):
+    """'Nov 20 high (143.73) stopped there' for daily bars that reached the zone and closed back away from it."""
+    tt = sorted(z.get('dtouch', []), key=lambda x: x[1])[-2:]
+    if not tt: return [], []
+    names = ' and '.join(f"{ds(d, 'Daily', t.year)} {'high' if side == 'R' else 'low'} ({short_money(p)})" for p, d in tt)
+    return [f"{names} stopped there"], [f"{ds(tt[-1][1], 'Daily', t.year)} {'high' if side == 'R' else 'low'}"]
+
+
+def _recent_extra(t, src, side, parts, short):
+    unit = 'day' if t.tf == 'Daily' else 'week'
     for p, i, k in src:
         if k.startswith('early_'):
             what = k[6:]
@@ -662,6 +694,7 @@ def describe(t, z, kind, extras):
     ups = [i for i, k in m if k == 'up']; dns = [i for i, k in m if k == 'down']
     src = sorted(z.get('src', []), key=lambda x: x[1])
     parts, short = recent_parts(t, src, kind)
+    tp, ts = touch_parts(t, z, kind); parts += tp; short += ts
     extras = [e for e in extras if e[1] not in short]
     if src:
         highs = [s for s in src if s[2] == 'high']; lows = [s for s in src if s[2] == 'low']
@@ -778,8 +811,7 @@ def make_spec(sym, t, s, asof_label, short_callout=False, ypad=None):
     met_txt = None
     if stage == 'forming' and early:
         show = 'confirmation pending'
-        met_txt = (f"{early[1][0].upper() + early[1][1:]} met at {money(early[0])}. Confirms on a {PER[t.tf]} close "
-                   f"{'above' if bull else 'below'} {money(s['trigger'])}.")
+        met_txt = f"Early trigger met at {money(early[0])}.  Confirmation: a {PER[t.tf]} close {'above' if bull else 'below'} {money(s['trigger'])}"
     badge = f"{s['bias']} · {show.upper()}"
     unit = 'day' if t.tf == 'Daily' else 'week'
     a_d = ds(anchor, 'Daily', t.year)
@@ -810,14 +842,18 @@ def make_spec(sym, t, s, asof_label, short_callout=False, ypad=None):
     bi = int(df.volume.idxmax())
     bigbar = f"{t.d(bi)}: {df.volume[bi]/1e6:.1f}M, {df.volume[bi]/df.volume.rolling(20).mean().shift(1)[bi]:.1f}× avg" if bi >= 20 else f"{t.d(bi)}: {df.volume[bi]/1e6:.1f}M"
     vp_d = t.daily is not None
-    vpn = min(VP_BARS['Daily'], len(t.daily)) if vp_d else min(VP_BARS[t.tf], len(t.full))
+    vpn = min(VP_BARS[t.tf], len(t.daily)) if vp_d else min(VP_BARS[t.tf] // (5 if t.tf == 'Weekly' else 1), len(t.full))
     yrs = round(vpn / (252 if vp_d or t.tf == 'Daily' else 52), 1)
-    vp_label = f"last {yrs:g} yr ({vpn} {'days' if vp_d or t.tf == 'Daily' else 'weeks'})"
+    vp_label = f"{yrs:g}Y ({vpn} {'sessions' if vp_d or t.tf == 'Daily' else 'weeks'})"
     vp_desc = f"the last {yrs:g} years" if yrs != 1 else 'the last year'
     stage_txt = {'triggered': 'triggered', 'testing': 'testing the level now',
                  'forming': f"pending until a {PER[t.tf]} close {'above' if bull else 'below'} {money(s['trigger'])}"}[stage]
+    if met_txt:
+        stage_txt = None
     head = s['why'][0].upper() + s['why'][1:]
-    tail = f" Stage: {stage_txt}. Fails on a {inval_short(s['inval_txt'])}." + (' ' + s['prior']['text'] if s.get('prior') else '')
+    tail = (f" Stage: {stage_txt}." if stage_txt else
+            f" {early[1][0].upper() + early[1][1:]} met at {money(early[0])}. Early trigger met. Confirmation still pending:"
+            f" a {PER[t.tf]} close {'above' if bull else 'below'} {money(s['trigger'])}.") + f" Fails on a {inval_short(s['inval_txt'])}." + (' ' + s['prior']['text'] if s.get('prior') else '')
     why = head + tail
     while len(dc.textwrap.wrap(why, 62)) > dc.WHY_MAX_LINES - 3 and len(head) > 40:   # trim the pattern's own detail, never the stage or the earlier pattern
         h2 = re.sub(r', (?:(?!\. )[^,])+,', '', head, count=1)          # drop a side clause first (", dipping to 118.25,")
@@ -832,7 +868,7 @@ def make_spec(sym, t, s, asof_label, short_callout=False, ypad=None):
         at_i = s['ref'][1]; at_p = df.low[at_i] if bull else df.high[at_i]
     co_lines = [s['pattern'] + (f" ({show} {t.d(s['brk'])})" if stage == 'triggered' else f' ({show})')]
     if met_txt:
-        co_lines += wrap_lines(met_txt.replace('. Confirms', '; confirms').rstrip('.'), 46)
+        co_lines += wrap_lines(f"Early trigger met at {short_money(early[0])}; confirmation still pending", 46)
     co_lines += wrap_lines('Why: ' + callout_why(t, s), 46)
     if not short_callout:
         co_lines += wrap_lines((f"Trigger {short_money(s['trigger'])}; fails" if stage != 'forming' else
@@ -844,6 +880,8 @@ def make_spec(sym, t, s, asof_label, short_callout=False, ypad=None):
     spec = {
         'sym': sym, 'tf': t.tf, 'nbars': n, 'vp_bars': vpn, 'vp_label': vp_label, 'vp_desc': vp_desc, 'vp_daily': vp_d,
         'met_txt': met_txt, 'av_ref': av_ref,
+        'early_line': {'price': round(float(early[0]), 2), 'label': 'Early trigger (met)'} if met_txt else None,
+        'secondary': getattr(t, '_secondary', []),
         'name': NAMES.get(sym, [None, None])[0], 'exchange': NAMES.get(sym, [None, None])[1],
         'target_lab': 'Next tests' if tgt is None or tgt_txt.endswith(')') else 'Target',
         'bias': s['bias'], 'badge': badge, 'pattern': s['pattern'],

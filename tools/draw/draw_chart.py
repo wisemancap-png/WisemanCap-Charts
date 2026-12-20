@@ -19,6 +19,7 @@ import numpy as np, pandas as pd
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
+import matplotlib.transforms
 from matplotlib.patches import FancyBboxPatch, Rectangle, ConnectionPatch
 
 BG = '#0B1730'; PANEL = '#0F2040'; GRID = '#22355A'; TXT = '#E6ECF5'; MUTED = '#9FB0CC'
@@ -48,8 +49,9 @@ def load_bars(path):
         sep = ';' if txt.split('\n', 1)[0].count(';') else ','
         from io import StringIO
         df = pd.read_csv(StringIO(txt), sep=sep, dtype=str)
-    df = df[['datetime', 'open', 'high', 'low', 'close', 'volume']].copy()
+    df = df[['datetime', 'open', 'high', 'low', 'close', 'volume'] + (['vwap'] if 'vwap' in df.columns else [])].copy()
     df['datetime'] = pd.to_datetime(df['datetime'])
+    if 'vwap' in df.columns: df['vwap'] = pd.to_numeric(df['vwap'], errors='coerce')
     for c in ['open', 'high', 'low', 'close']:
         df[c] = df[c].astype(float)
     df['volume'] = df['volume'].astype(float).astype('int64')
@@ -108,6 +110,7 @@ def atr(df, n=14):
 def avwap(df, anchor):
     m = df.datetime >= pd.Timestamp(anchor)
     d = df[m]; tp = (d.high+d.low+d.close)/3
+    if 'vwap' in d.columns: tp = d.vwap.where(d.vwap.notna(), tp)   # the session's own VWAP when we have it
     s = pd.Series(np.nan, index=df.index); s[m] = ((tp*d.volume).cumsum()/d.volume.cumsum()).values
     return s
 
@@ -334,7 +337,10 @@ def render(cfg, full, wk, path, asof, errors, daily=None):
         ax.add_patch(Rectangle((i-w/2, min(r.open, r.close)), w, max(abs(r.close-r.open), (y1-y0)*0.0008), color=col, zorder=5, lw=0))
         axv.bar(i, r.volume, width=w, color=col, alpha=0.55)
     axv.plot(x, df.volume.rolling(20).mean(), color=MUTED, lw=0.7, alpha=0.8)
-    axv.set_yticks([])
+    axv.yaxis.set_major_locator(matplotlib.ticker.MaxNLocator(3))
+    axv.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(
+        lambda v_, _: '0' if v_ == 0 else (f'{v_/1e9:g}B' if v_ >= 1e9 else f'{v_/1e6:g}M')))
+    axv.tick_params(axis='y', labelsize=6, colors=MUTED)
     ticks = []; labs = []; prev = None
     for i, d in enumerate(df.datetime):
         key = (d.year, d.month)
@@ -354,7 +360,15 @@ def render(cfg, full, wk, path, asof, errors, daily=None):
             ax.plot(x, df[f's{p}'], color=col, lw=1.0, alpha=0.9, zorder=6)
     ax.plot(x, df.av, color=AV, lw=1.1, alpha=0.95, zorder=6)
 
-    ax.hlines(cfg['trigger'], ti, n+2, colors=TRIG, linestyles=(0, (4, 2.5)), lw=1.2, zorder=7)
+    tl = cfg.get('early_line') or {}
+    ax.hlines(tl.get('price', cfg['trigger']), ti, n+2, colors=TRIG, linestyles=(0, (4, 2.5)), lw=1.2, zorder=7)
+    # secondary levels: thin dotted lines, named at the right edge
+    for l in cfg.get('secondary', []):
+        col = RES if l['kind'] == 'R' else SUP
+        ax.axhline(l['price'], color=col, lw=0.6, alpha=0.55, ls=(0, (1, 2)), zorder=2)
+        axp.axhline(l['price'], color=col, lw=0.6, alpha=0.55, ls=(0, (1, 2)), zorder=3)
+        axp.text(1.03, l['price'], l['id'], transform=matplotlib.transforms.blended_transform_factory(axp.transAxes, axp.transData),
+                 fontsize=5, color=col, ha='left', va='center', zorder=8)
 
     # touch markers (validated by check_spec before drawing)
     off = (y1-y0)*0.018; msz = 4.2 if n <= 200 else 3.4
@@ -417,7 +431,7 @@ def render(cfg, full, wk, path, asof, errors, daily=None):
     if cfg.get('name'):
         nm = cfg['name'] + (f"  ·  {cfg['exchange']}" if cfg.get('exchange') else '')
         nt = fig.text(right(st) + 0.012, 0.936, nm, fontsize=10, color=MUTED, va='center')
-        while right(nt) > 0.435 and len(nm) > 12:
+        while right(nt) > 0.385 and len(nm) > 12:
             nm = nm[:-4].rstrip(' ·,') + '…'; nt.set_text(nm)
     pt = fig.text(0.046, 0.902, f"{cfg['tf']}  ·  {fmt(c)}", fontsize=12, color=MUTED, va='top')
     pc = full.close.iloc[-2]; ch = c - pc
@@ -425,13 +439,13 @@ def render(cfg, full, wk, path, asof, errors, daily=None):
     fig.text(right(pt) + 0.008, 0.902, f"{'+' if ch >= 0 else '-'}${abs(ch):,.2f} ({ch/pc*100:+.2f}%) {per}", fontsize=12,
              color=UP if ch >= 0 else DN, fontweight='bold', va='top')
     bcol = UP if cfg['bias'] == 'BULLISH' else DN
-    bt = fig.text(0.985, 0.948, f"  {cfg['badge']}  ", fontsize=10.5 if len(cfg['badge']) < 22 else 9.2, fontweight='bold', color='white', va='center', ha='right',
+    bt = fig.text(0.985, 0.948, f"  {cfg['badge']}  ", fontsize=10.5 if len(cfg['badge']) < 22 else 8.0, fontweight='bold', color='white', va='center', ha='right',
              bbox=dict(boxstyle='round,pad=0.45,rounding_size=0.8', fc=bcol, ec='none'))
     pp = fig.text(0.985, 0.912, f"  {cfg['pattern']}  ·  {npass}/16 confluences  ", fontsize=8.5, color=TXT, va='center', ha='right',
                   bbox=dict(boxstyle='round,pad=0.42,rounding_size=0.8', fc='#1A2C52', ec=CO, lw=0.9))
     items = [('SMA 20', SMA_COL[20], '-'), ('SMA 50', SMA_COL[50], '-'), ('SMA 200', SMA_COL[200], '-'),
-             (cfg['av_leg'], AV, '-'), ('Trigger', TRIG, '--')]
-    lx = 0.45
+             (cfg['av_leg'], AV, '-'), (cfg['early_line']['label'] if cfg.get('early_line') else 'Trigger', TRIG, '--')]
+    lx = 0.40
     for lab, col, ls in items:
         fig.add_artist(matplotlib.lines.Line2D([lx, lx+0.018], [0.945, 0.945], color=col, lw=1.6, ls=ls, transform=fig.transFigure))
         fig.text(lx+0.022, 0.945, lab, fontsize=7, color=TXT, va='center')
@@ -441,11 +455,11 @@ def render(cfg, full, wk, path, asof, errors, daily=None):
         mt = fig.text(0.985, 0.889, cfg['met_txt'], fontsize=6.6, color=TXT, va='center', ha='right')
         if mt.get_window_extent(rend).x0 / fw < 0.675:
             errors.append('header: the trigger note under the pills is too long for the space')
-    svt = fig.text(0.45, 0.915, f"{sv}   ·   AVWAP {fmt(full.av.iloc[-1])}", fontsize=6.8, color=MUTED, va='center')
+    svt = fig.text(0.40, 0.915, f"{sv}   ·   AVWAP {fmt(full.av.iloc[-1])}", fontsize=6.8, color=MUTED, va='center')
     pl = pp.get_window_extent(rend).x0 / fw - 0.006      # left edge of the pattern pill, with its padding
     if right(svt) > pl or lx > bt.get_window_extent(rend).x0 / fw - 0.006:
         errors.append('header: the verdict pills would cover the indicator legend; shorten the pattern name')
-    fig.text(0.45, 0.893, '▲ bounce at a level   ▼ rejected at a level   (marked on the candle that tested it)', fontsize=6.2, color=MUTED, va='center')
+    fig.text(0.40, 0.893, '▲ bounce at a level   ▼ rejected at a level   (marked on the candle that tested it)', fontsize=6.2, color=MUTED, va='center')
 
     # footer
     fig.add_artist(Rectangle((0, 0), 1, 0.215, color=PANEL, transform=fig.transFigure, zorder=0))
@@ -453,8 +467,20 @@ def render(cfg, full, wk, path, asof, errors, daily=None):
     for xx, title in [(0.02, 'WHY'), (0.285, 'LADDER'), (0.655, 'LEVELS'), (0.83, 'FLOWS')]:
         fig.text(xx, 0.198, title, fontsize=8, fontweight='bold', color=GOLD, va='top')
     passed = [nm for nm, p in sc if p]
-    why = cfg['why'] + '\nPassing (' + f'{npass}/16): ' + ', '.join(passed) + '.'
-    fig.text(0.02, 0.172, textwrap.fill(why.split('\n')[0], 62) + '\n' + textwrap.fill(why.split('\n')[1], 62),
+    bull = cfg['bias'] == 'BULLISH'
+    m_a, sg_a = macd(full.close); cm_a = cmf(full).iloc[-1]; r_a = rsi(full.close).iloc[-1]
+    unit_ = 'day' if cfg['tf'] == 'Daily' else 'week'
+    against = []
+    for p_ in (50, 200):
+        v_ = full[f's{p_}'].iloc[-1]
+        if not np.isnan(v_) and (c < v_) == bull: against.append(f"{'under' if bull else 'over'} the {p_}-{unit_} SMA")
+    if (m_a.iloc[-1] < sg_a.iloc[-1]) == bull: against.append(f"MACD {'below' if bull else 'above'} its signal")
+    if (cm_a < -0.05 and bull) or (cm_a > 0.05 and not bull): against.append(f"money flow (CMF) {'negative' if bull else 'positive'}")
+    if (r_a < 50) == bull: against.append(f"RSI {r_a:.0f}")
+    if (c/full.close.iloc[-13] - 1 < 0) == bull: against.append(f"12-bar ROC {(c/full.close.iloc[-13]-1)*100:+.1f}%")
+    cfg_why = cfg['why'] + ('\nAgainst it: ' + ', '.join(against[:4]) + '.' if against else '')
+    why = cfg_why + '\nPassing (' + f'{npass}/16): ' + ', '.join(passed) + '.'
+    fig.text(0.02, 0.172, '\n'.join(textwrap.fill(x_, 62) for x_ in why.split('\n')),
              fontsize=6.2, color=TXT, va='top', linespacing=1.35)
     yy = 0.172
     for l in lv:
@@ -463,6 +489,9 @@ def render(cfg, full, wk, path, asof, errors, daily=None):
         fig.text(0.285, yy, f"{l['id']} {lvl_txt(l)} {pct:+.1f}%", fontsize=6.2, color=col, fontweight='bold', va='top')
         fig.text(0.395, yy, l['short'], fontsize=6.2, color=TXT, va='top')
         yy -= 0.0205
+    if cfg.get('secondary'):
+        sec = '   '.join(f"{l['id']} {lvl_txt(l)} ({l['short']})" for l in cfg['secondary'])
+        fig.text(0.285, yy - 0.004, 'Secondary:  ' + textwrap.fill(sec, 110, subsequent_indent='                    '), fontsize=5.3, color=MUTED, va='top', linespacing=1.3)
     a14 = atr(full).iloc[-1]
     levels_txt = [('Trigger', cfg['trigger_txt']), ('Invalidation', cfg['inval_txt']), (cfg.get('target_lab', 'Target'), cfg['target_txt']),
                   ('AVWAP', f"{fmt(full.av.iloc[-1])} from the {cfg['av_desc']}" + (f"; {cfg['av_ref']}" if cfg.get('av_ref') else '')),
