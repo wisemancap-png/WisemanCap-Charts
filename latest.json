@@ -1,0 +1,131 @@
+{
+ "asof": "2026-12-18",
+ "asof_label": "Friday, December 18, 2026",
+ "week_label": "Week ending Friday, December 18, 2026",
+ "charts": [
+  {
+   "id": "spy-daily",
+   "tf": "Daily",
+   "symbol": "SPY",
+   "headline": "above the $719.10 target, under the swing-low zone",
+   "lede": "SPY's double top (Oct 6 $781.62, Nov 4 $775.64) broke its $750.36 neckline on Nov 5 and reached the $719.10 measured-move target on Dec 7. Dec 15 closed $688.57 and Dec 17 gapped back to the target. On Dec 18 SPY dipped to $714.69, then closed $727.39, up 1.1%, above the target and the 20-day ($718.09). Its high ($728.45) turned down just under the $728.83-732.71 swing-low zone, and it is still under the 200-day ($735.88) and the 2026 AVWAP ($736.43).",
+   "alt": "SPY daily chart, close $727.39, bearish, target hit: double top at $781.62 and $775.64 with neckline $750.36, triggered Nov 5, target $719.10 reached Dec 7, Dec 18 closed above the target and turned down under the $728.83-732.71 zone, invalidation above $765.97, resistance $729.10 and $735.21, support $718.43 and $702.28",
+   "levels": [
+    [
+     "Resistance",
+     "$729.10 (zone $728.83-732.71), then $735.21"
+    ],
+    [
+     "Support",
+     "$718.43 (zone $716.58-719.61), then $702.28"
+    ],
+    [
+     "Trigger",
+     "Nov 5 close $733.00 below $750.36"
+    ],
+    [
+     "Target",
+     "$719.10, reached Dec 7; Dec 18 closed $727.39 above it"
+    ],
+    [
+     "Invalidation",
+     "close above $765.97"
+    ]
+   ],
+   "read": "Dec 18 closed $727.39 on 106.8M shares (1.7× the 20-day average), on a quarterly options expiration. The $728.83-732.71 swing lows, lost Dec 4, capped the day; above them sit the 200-day ($735.88) and the 2026 AVWAP ($736.43). A close back under $716.58 puts the April lows ($702.28) next."
+  },
+  {
+   "id": "qqq-daily",
+   "tf": "Daily",
+   "symbol": "QQQ",
+   "headline": "cleared the Nov 19 high zone",
+   "lede": "QQQ's double bottom (Nov 20 $606.23, Nov 25 $607.74) broke out Nov 30 over the $657.53 neckline, failed Dec 7, and triggered again Dec 17 with a close of $667.39. On Dec 18 QQQ closed $677.90, up 1.6%, above the Nov 19 high zone ($671.01-676.49) and the Oct 6 AVWAP ($674.88), and just under the 50-day ($678.13). The measured-move target is $708.83.",
+   "alt": "QQQ daily chart, close $677.90, bullish triggered: double bottom at $606.23 and $607.74, neckline $657.53, re-triggered Dec 17, Dec 18 closed above the $671.01-676.49 zone, target $708.83, invalidation below $653.39, resistance $680.33 and $695.25, support $671.01 and $661.14",
+   "levels": [
+    [
+     "Resistance",
+     "$680.33 (zone $680.33-683.45), then $695.25"
+    ],
+    [
+     "Support",
+     "$671.01 (zone $671.01-676.49), then $661.14"
+    ],
+    [
+     "Trigger",
+     "Dec 17 close $667.39 above $657.53"
+    ],
+    [
+     "Target",
+     "$708.83 measured move; the 50-day and 200-day come first"
+    ],
+    [
+     "Invalidation",
+     "close below $653.39"
+    ]
+   ],
+   "read": "Dec 18 closed $677.90 on 64.4M shares (1.2× the 20-day average), its high ($678.00) at the 50-day ($678.13). The Oct 30 and Nov 2 lows ($680.33-683.45) are the next resistance, with the 200-day ($687.14) above. The $671.01-676.49 zone is now support; a close below $653.39 voids the double bottom again."
+  },
+  {
+   "id": "spy-weekly",
+   "tf": "Weekly",
+   "symbol": "SPY",
+   "headline": "back above the 50-week SMA, hammer still not confirmed",
+   "lede": "The Nov 23 week left a hammer at the 50-week SMA (low $695.45, close $728.32), but no week has closed above the $729.15 trigger. This week SPY dipped to $687.76, held the $686.75-697.84 zone and closed $727.39, up 3.1%, back above the 50-week SMA ($726.46) and $1.76 under the trigger.",
+   "alt": "SPY weekly chart, close $727.39, hammer at the 50-week SMA not confirmed, this week back above the 50-week $726.46 and $1.76 under the $729.15 trigger, invalidation a weekly close below $695.45, resistance $729.15 and $749.60, support $726.46 and $716.58",
+   "levels": [
+    [
+     "Resistance",
+     "$729.15 (zone $729.10-734.58), then $749.60"
+    ],
+    [
+     "Support",
+     "$726.46 (50-week), then $716.58"
+    ],
+    [
+     "Trigger",
+     "weekly close above $729.15"
+    ],
+    [
+     "Target",
+     "$749.60, then $781.62"
+    ],
+    [
+     "Invalidation",
+     "weekly close below $695.45"
+    ]
+   ],
+   "read": "The week's high ($728.45) stopped just under the trigger and the $729.10-734.58 zone. A weekly close above $729.15 confirms the hammer; a weekly close below $695.45 voids it."
+  },
+  {
+   "id": "qqq-weekly",
+   "tf": "Weekly",
+   "symbol": "QQQ",
+   "headline": "tweezer bottom and hammer confirmed",
+   "lede": "Two weekly lows $1.51 apart ($606.23 and $607.74), the second a hammer. Three weeks stayed under the $657.53 trigger. This week QQQ dipped to $626.35, then reached $678.00 and closed $677.90, up 5.8%, above the trigger and the 50-week SMA ($673.08), so the setup confirms.",
+   "alt": "QQQ weekly chart, close $677.90, tweezer bottom and hammer at $606.23 to $607.74 confirmed with a weekly close above the $657.53 trigger and the 50-week $673.08, targets $700.00 and $726.14, invalidation below $606.23, resistance $683.45 and $695.57, support $673.08 and $661.14",
+   "levels": [
+    [
+     "Resistance",
+     "$683.45 (zone $679.89-683.45), then $695.57"
+    ],
+    [
+     "Support",
+     "$673.08 (50-week), then $661.14"
+    ],
+    [
+     "Trigger",
+     "confirmed: weekly close $677.90 above $657.53"
+    ],
+    [
+     "Target",
+     "$700.00, then $726.14"
+    ],
+    [
+     "Invalidation",
+     "weekly close below $606.23"
+    ]
+   ],
+   "read": "The week closed $0.10 under its high, above the 50-week SMA for the first time since the Nov 9 week. The Oct 26-week low ($683.45) is the first resistance; a weekly close below $606.23 voids the setup."
+  }
+ ]
+}
