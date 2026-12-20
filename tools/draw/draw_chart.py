@@ -31,6 +31,7 @@ plt.rcParams['text.parse_math'] = False
 
 REASON_WRAP, REASON_MAX_LINES = 84, 4
 SHORT_MAX, WHY_MAX_LINES, MAX_LEVELS = 72, 8, 8
+ARROW_NEAR = 3   # bars either side of the target the arrow may cross; --strict-arrow makes it 0 (watchlist)
 ZONE_TOL = 0.001            # 0.1% rounding allowance when checking that a bar reached a zone
 
 
@@ -170,8 +171,9 @@ def score(df, wk, cfg, sma, av_last, bins, v):
     # Dec 19 rule: no follow-through credit on the bar that made the setup; it needs a later session closing past
     # that bar's close (event_age = sessions since the setup's bar; None = old specs, old test)
     age = cfg.get('event_age')
-    if age is None: ft = np.sign(c-df.close.iloc[-4]) == b
-    else: ft = 1 <= age <= 3 and np.sign(c - df.close.iloc[-1-age]) == b
+    # Dec 20 (audit): credit only a dated, confirmed event (the trigger close) and a later session closing past it;
+    # no event (pending, forming, testing) = no credit
+    ft = age is not None and 1 <= age <= 3 and np.sign(c - df.close.iloc[-1-age]) == b
     res.append(('follow-through 1-3 bars', bool(ft)))
     res.append(('retest of broken level', cfg.get('retest', False)))
     a = atr(df).iloc[-1]; res.append(('ATR breakout buffer', (c-L)*b >= 0.25*a))
@@ -283,7 +285,7 @@ def arrow_hits(bx0, bx1, by0, by1, tx, ty, df, n):
         px, py = cx+(tx-cx)*t, cy+(ty-cy)*t
         if bx0 <= px <= bx1 and by0 <= py <= by1: continue
         i = int(round(px))
-        if abs(i-tx) <= 3 or not 0 <= i < n: continue
+        if abs(i-tx) <= ARROW_NEAR or not 0 <= i < n: continue
         if df.low[i] <= py <= df.high[i]: hits.append(str(df.datetime[i].date()))
     return sorted(set(hits))
 
@@ -292,6 +294,13 @@ def arrow_hits(bx0, bx1, by0, by1, tx, ty, df, n):
 def render(cfg, full, wk, path, asof, errors, daily=None):
     for p in (20, 50, 200): full[f's{p}'] = full.close.rolling(p).mean()
     full['av'] = avwap_on(full, daily, cfg['av_anchor'])
+    # Dec 20 (audit): the AVWAP uses each session's real VWAP; any session without one falls back to (H+L+C)/3 and
+    # the chart says so ("est.")
+    src_ = daily if daily is not None else full
+    since_ = src_[src_.datetime >= pd.Timestamp(cfg['av_anchor'])]
+    av_miss = int(since_.vwap.isna().sum()) if 'vwap' in since_.columns else len(since_)
+    if av_miss and '(est.' not in cfg['av_leg']:
+        cfg['av_leg'] = cfg['av_leg'].rstrip(')') + ', est.)' if cfg['av_leg'].endswith(')') else cfg['av_leg'] + ' (est.)'
     df = full.tail(cfg['nbars']).reset_index(drop=True)
     n = len(df); c = df.close.iloc[-1]; last = df.datetime.iloc[-1]
     x = np.arange(n)
@@ -499,12 +508,19 @@ def render(cfg, full, wk, path, asof, errors, daily=None):
         fig.text(0.285, yy - 0.004, 'Secondary:  ' + textwrap.fill(sec, 110, subsequent_indent='                    '), fontsize=5.3, color=MUTED, va='top', linespacing=1.3)
     a14 = atr(full).iloc[-1]
     levels_txt = [('Trigger', cfg['trigger_txt']), ('Invalidation', cfg['inval_txt']), (cfg.get('target_lab', 'Target'), cfg['target_txt']),
-                  ('AVWAP', f"{fmt(full.av.iloc[-1])} from the {cfg['av_desc']}" + (f"; {cfg['av_ref']}" if cfg.get('av_ref') else '')),
+                  ('AVWAP', f"{fmt(full.av.iloc[-1])} from the {cfg['av_desc']}" + (f" (estimate: {av_miss} of {len(since_)} sessions use high/low/close)" if av_miss else '')
+                   + (f"; {cfg['av_ref']}" if cfg.get('av_ref') else '')),
                   ('ATR(14)', f"{fmt(a14)} ({a14/c*100:.1f}%)")]
     yy = 0.172
-    for k_, v_ in levels_txt:
-        fig.text(0.655, yy, k_, fontsize=6.2, color=MUTED, va='top'); fig.text(0.71, yy, textwrap.fill(v_, 32), fontsize=6.2, color=TXT, va='top', linespacing=1.3)
-        yy -= 0.0185 * len(textwrap.wrap(v_, 32))
+    # Dec 20 (audit: eight ATR(14) rows were cut off at the bottom edge): when the column would run past the panel,
+    # the rows close up (line height stays the font's own), and a row that still would not fit fails the chart
+    nl = [len(textwrap.wrap(v_, 32)) for _, v_ in levels_txt]
+    step, gap = (0.0185, 0.0) if 0.172 - 0.0185*sum(nl) >= 0.03 else (0.0128, 0.0045)
+    lev_rows = []
+    for (k_, v_), m_ in zip(levels_txt, nl):
+        fig.text(0.655, yy, k_, fontsize=6.2, color=MUTED, va='top')
+        lev_rows.append(fig.text(0.71, yy, textwrap.fill(v_, 32), fontsize=6.2, color=TXT, va='top', linespacing=1.3))
+        yy -= step*m_ + gap
     vol20 = full.volume.iloc[-21:-1].mean(); r14 = rsi(full.close).iloc[-1]
     m_, sg_ = macd(full.close); cm = cmf(full).iloc[-1]; roc12 = (c/full.close.iloc[-13]-1)*100
     flows = [('Volume', (f"{full.volume.iloc[-1]/1e9:.2f}B" if full.volume.iloc[-1] >= 1e9 else f"{full.volume.iloc[-1]/1e6:.1f}M") + f" = {full.volume.iloc[-1]/vol20:.2f}× 20-bar avg" + (cfg.get('vol_note', ''))),
@@ -517,10 +533,10 @@ def render(cfg, full, wk, path, asof, errors, daily=None):
     for k_, v_ in flows:
         fig.text(0.83, yy, k_, fontsize=6.2, color=MUTED, va='top')
         wr = textwrap.wrap(v_, 30)
-        fig.text(0.882, yy, '\n'.join(wr), fontsize=6.2, color=TXT, va='top', linespacing=1.3)
+        lev_rows.append(fig.text(0.882, yy, '\n'.join(wr), fontsize=6.2, color=TXT, va='top', linespacing=1.3))
         yy -= 0.0185*len(wr)
     fig.text(0.02, 0.012, cfg.get('asof_txt') or f"Close {asof.strftime('%b')} {asof.day}, {asof.year}", fontsize=7.5, color=MUTED, va='bottom')
-    fig.text(0.985, 0.008, 'Wiseman Capital', fontsize=9.5, fontfamily='DejaVu Serif', fontweight='bold', color=TXT, va='bottom', ha='right')
+    brand = fig.text(0.985, 0.008, 'Wiseman Capital', fontsize=9.5, fontfamily='DejaVu Serif', fontweight='bold', color=TXT, va='bottom', ha='right')
 
     # pattern callout: a box off the candles with a thin arrow, never lines drawn on the candles
     co = cfg.get('callout')
@@ -578,6 +594,13 @@ def render(cfg, full, wk, path, asof, errors, daily=None):
         if probs:
             errors.append('callout box would cover: ' + ', '.join(probs[:12]) + ' (move "box" or set it to "auto")')
         print('   callout box x %.1f-%.1f y %.1f-%.1f' % (bx0, bx1, by0, by1), 'clear' if not probs else 'OVERLAPS', file=sys.stderr)
+    # nothing in the bottom panel may be cut off or run into the brand line (Dec 20 audit: clipped ATR rows)
+    fig.canvas.draw(); rr = fig.canvas.get_renderer(); H_ = fig.bbox.height
+    bb_b = brand.get_window_extent(rr)
+    for t_ in lev_rows:
+        bb = t_.get_window_extent(rr)
+        if bb.y0 < 0.006*H_ or (bb.x1 > bb_b.x0 and bb.y0 < bb_b.y1):
+            errors.append(f"bottom panel text cut off or touching the brand line: {t_.get_text()[:40]!r}")
     return fig, sc, npass
 
 
@@ -591,8 +614,11 @@ def main():
     ap.add_argument('--spec', required=True, help='levels, reasons, markers, callout and footer text (JSON)')
     ap.add_argument('--out', required=True, help='PNG path (7680x4320)')
     ap.add_argument('--asof', help='close date printed in the footer (YYYY-MM-DD); weekly bars are labelled by week start')
+    ap.add_argument('--strict-arrow', action='store_true', help='the arrow may cross no candle but its target (watchlist)')
     ap.add_argument('--force', action='store_true', help='write the PNG even if a check fails (for looking only)')
     a = ap.parse_args()
+    global ARROW_NEAR
+    if a.strict_arrow: ARROW_NEAR = 0
 
     cfg = json.load(open(a.spec))
     tf = 'Daily' if a.tf == 'daily' else 'Weekly'
