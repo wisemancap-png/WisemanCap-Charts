@@ -49,8 +49,9 @@ the weekly setups are the same as last week's close, rescored from fresh bars.
 
 ## Levels
 
-Bullish: three resistances above (R1-R3) and the first support below (S1).
-Bearish: three supports below (S1-S3) and the first resistance above (R1).
+Bullish: three resistances above (R1-R3) and two supports below (S1-S2).
+Bearish: three supports below (S1-S3) and two resistances above (R1-R2).
+Two each side is the minimum (Dec 19); up to two more each side go in a smaller "Secondary" row.
 Each level comes from swing highs and lows on the chart, clustered, with its reason
 written from the data (dates, prices, how many times it turned price, moving averages
 or the anchored VWAP inside the zone). If there are not enough real levels the chart

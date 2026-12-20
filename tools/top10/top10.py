@@ -764,20 +764,27 @@ def projection_levels(t, s, side, have):
 def build_levels(t, s):
     c, a = t.c, t.atr
     bull = s['bias'] == 'BULLISH'
-    need = {'R': 3, 'S': 1} if bull else {'R': 1, 'S': 3}
+    # Dec 3: Bullish = 3 resistances + support, Bearish = 3 supports + resistance; Dec 19: at least two each side,
+    # plus up to two secondary levels each side in a smaller row
+    need = {'R': 3, 'S': 2} if bull else {'R': 2, 'S': 3}
     sma = {p: t.full[f's{p}'].iloc[-1] for p in (50, 200)}
     anchor, akind = t.avwap_anchor(s['bias']); r_anchor, r_kind = t.avwap_ref()
     unit = 'day' if t.tf == 'Daily' else 'week'
     lines = [(sma[50], f'50-{unit} SMA'), (sma[200], f'200-{unit} SMA'),
              (t.av_value(anchor), f"AVWAP from the {ds(anchor, 'Daily', t.year)} {akind}"),
              (t.av_value(r_anchor), f"AVWAP from the {ds(r_anchor, 'Daily', t.year)} {r_kind}")]
-    levels = []; complete = True
+    levels = []; complete = True; secondary = []
     for side in ('R', 'S'):
         zones = candidate_levels(t, side, s)
-        chosen = []
+        chosen = []; sec = []
         for z in zones:
-            if len(chosen) >= need[side]: break
-            if any(abs(z['price'] - x['price']) < min(0.6*a, 0.03*c) for x in chosen): continue
+            if len(sec) >= 2: break
+            if any(abs(z['price'] - x['price']) < min(0.6*a, 0.03*c) for x in chosen + sec): continue
+            if len(chosen) >= need[side]:
+                _, sh, _, ntouch = describe(t, z, side, [])
+                if ntouch == 0 and not z.get('recent'): continue
+                sec.append(dict(kind=side, price=z['price'], lo=z['lo'], hi=z['hi'], short=sh.split('; ')[0]))
+                continue
             extras = [(f'{nm} ({short_money(v)}) sits in this zone', nm) for v, nm in lines
                       if not np.isnan(v) and z['lo']*(1-0.002) <= v <= z['hi']*(1+0.002)]
             reason, sh, marks, ntouch = describe(t, z, side, extras)
@@ -794,11 +801,12 @@ def build_levels(t, s):
                     reason += f' Tested {len(m)}x ({list_dates(t, [i for i, _ in m])}).'
                 chosen.append(dict(kind=side, price=p, lo=lo, hi=hi, reason=reason, short=sh,
                                    marks=[[t.df.datetime[i].strftime('%Y-%m-%d'), k] for i, k in m]))
-        chosen.sort(key=lambda x: abs(x['price']-c))
-        for k, l in enumerate(chosen, 1):
+        chosen.sort(key=lambda x: abs(x['price']-c)); sec.sort(key=lambda x: abs(x['price']-c))
+        for k, l in enumerate(chosen + sec, 1):
             l['id'] = f'{side}{k}'
-        levels += chosen
+        levels += chosen; secondary += sec
     levels.sort(key=lambda x: -x['price'])
+    t._secondary = sorted(secondary, key=lambda x: -x['price'])
     return levels, anchor, akind, complete
 
 
