@@ -84,7 +84,7 @@ def money(p):
 
 
 def short_money(p):
-    return f'{p:,.2f}' if p < 1000 else f'{p:,.0f}'
+    return f'{p:,.2f}'   # Dec 20 (audit): cents at every price, so text and zones agree above $1,000 too
 
 
 def load_daily(path, volumes=None, sym=None):
@@ -148,7 +148,7 @@ class TF:
         self._vp = None; self._htf = {}
         f = self.full
         for p in (20, 50, 200):
-            f[f's{p}'] = f.close.rolling(p).mean()
+            f[f's{p}'] = f.close.rolling(p).mean().round(6) + 1e-9   # Dec 20: x.xx5 prints half-up
         self.df = f.tail(self.nb).reset_index(drop=True)      # the chart window, as draw_chart sees it
         self.off = len(f) - self.nb                            # index of window bar 0 in full
         self.c = f.close.iloc[-1]
@@ -236,7 +236,7 @@ class TF:
     def _htf_calc(self, b):
         if self.tf == 'Daily':
             w = self.wk.close
-            s20 = w.rolling(20).mean()
+            s20 = w.rolling(20).mean().round(6) + 1e-9
             if len(w) < 25 or np.isnan(s20.iloc[-1]): return False
             return np.sign(w.iloc[-1]-s20.iloc[-1]) == b and np.sign(s20.iloc[-1]-s20.iloc[-5]) == b
         m = self.full.set_index('datetime').close.resample('ME').last().dropna()
@@ -255,6 +255,7 @@ class TF:
         b = 1 if bias == 'BULLISH' else -1
         cfg = {'bias': bias, 'trigger': trigger, 'tf': self.tf, 'nbars': self.nb,
                'event_age': None if event_i is None else len(self.df) - 1 - int(event_i),
+               'ft_event': None if event_i is None else self.df.datetime[int(event_i)].strftime('%Y-%m-%d'),
                'gap_near': self.gap_near(trigger), 'retest': self.retest(trigger, b), 'htf_ok': bool(self.htf(b))}
         res = dc.score(self.full.copy(), self.wk, cfg, sma, av, bins, v)
         return sum(p for _, p in res), [n for n, p in res if p], cfg
@@ -269,13 +270,16 @@ class TF:
         for j in range(max(R+1, n-5), n):
             box = df.iloc[j-R:j]
             H, Lw = box.high.max(), box.low.min()
-            if df.close[j] > H and df.close[j-1] <= H and c > H:
+            # Dec 20 (audit): date the break to the FIRST close outside the range; a bar that only extends a
+            # breakout begun the bar before is not a new breakout
+            pb = df.iloc[j-1-R:j-1]
+            if df.close[j] > H and df.close[j-1] <= H and c > H and df.close[j-1] <= pb.high.max():
                 hi_i = int(box.high.idxmax())
                 out.append(dict(bias='BULLISH', stage='triggered', trigger=H, kind='breakout', ref=[hi_i], brk=j,
                                 pattern=f'{R}-{"day" if self.tf == "Daily" else "week"} range breakout',
                                 inval=df.low[j], inval_txt=f'Close below {money(df.low[j])} (breakout {"day" if self.tf == "Daily" else "week"} low)',
                                 target=H + (H-Lw), why=f'{self.d(j)} closed {short_money(df.close[j])}, above the {R}-bar high {short_money(H)} ({self.d(hi_i)}); range {short_money(Lw)}-{short_money(H)}.'))
-            if df.close[j] < Lw and df.close[j-1] >= Lw and c < Lw:
+            if df.close[j] < Lw and df.close[j-1] >= Lw and c < Lw and df.close[j-1] >= pb.low.min():
                 lo_i = int(box.low.idxmin())
                 out.append(dict(bias='BEARISH', stage='triggered', trigger=Lw, kind='breakdown', ref=[lo_i], brk=j,
                                 pattern=f'{R}-{"day" if self.tf == "Daily" else "week"} range breakdown',
@@ -361,15 +365,22 @@ class TF:
                 else:
                     ok = df.high[last] >= lo_*0.998 and df.high[last] <= hi_ + 0.3*a and c < lo_ and df.close[last] < df.open[last]
                 if not ok: continue
-                dates = ', '.join(self.d(i) for i, _ in grp[-3:])
-                out.append(dict(bias=bias, stage='testing', trigger=L, kind='test', ref=[i for i, _ in grp], brk=last,
+                dates = '; '.join(self.d(i) for i, _ in grp[-3:])
+                ex = df.low[last] if kind == 'S' else df.high[last]
+                zone = f"{short_money(lo_)}-{short_money(hi_)} {'support' if kind == 'S' else 'resistance'} ({len(grp)} swings: {dates})"
+                if lo_ <= ex <= hi_:
+                    touch = 'in'; how = f"{'dipped to' if kind == 'S' else 'rose to'} {short_money(ex)} into the {zone}"
+                elif (kind == 'S' and ex > hi_) or (kind == 'R' and ex < lo_):
+                    touch = 'near'; how = (f"came near the {zone}: its {'low' if kind == 'S' else 'high'} of {short_money(ex)} stayed "
+                                           f"{short_money(abs(ex - (hi_ if kind == 'S' else lo_)))} {'above' if kind == 'S' else 'below'} it")
+                else:
+                    touch = 'swept'; how = (f"swept {'below' if kind == 'S' else 'above'} the {zone} to {short_money(ex)} and recovered")
+                out.append(dict(bias=bias, stage='testing', trigger=L, kind='test', ref=[i for i, _ in grp], brk=last, touch=touch,
                                 pattern='Support test' if kind == 'S' else 'Resistance test', target=None,
                                 inval=lo_ - 0.25*a if kind == 'S' else hi_ + 0.25*a,
                                 inval_txt=(f'Close below {money(lo_ - 0.25*a)} (support minus a quarter ATR)' if kind == 'S'
                                            else f'Close above {money(hi_ + 0.25*a)} (resistance plus a quarter ATR)'),
-                                why=f'{self.d(last)} {"dipped to" if kind == "S" else "rose to"} {short_money(df.low[last] if kind == "S" else df.high[last])}, '
-                                    f'into the {short_money(lo_)}-{short_money(hi_)} {"support" if kind == "S" else "resistance"} ({len(grp)} swings: {dates}), '
-                                    f'and closed {"up" if kind == "S" else "down"} at {short_money(c)}.'))
+                                why=f'{self.d(last)} {how} and closed {"up" if kind == "S" else "down"} at {short_money(c)}.'))
                 break
         # 5. 20-period SMA reclaim / loss in the last 3 bars, after 8+ of the 10 bars before on the other side
         #    (Dec 19, Kaushik: "Why are you not calling the change in patterns?": NVDA closed back over its 20-day)
@@ -457,8 +468,37 @@ class TF:
                                                                    '; price has bounced since' if back else '')
         if (c - s['inval']) * b < 0: return f'failed: price closed through {money(s["inval"])}'
         if (c - s['trigger']) * b < 0: return f'failing: price is back {"under" if b > 0 else "over"} the {money(s["trigger"])} trigger'
-        if abs(c - s['trigger']) <= a: return f'being tested: price is back near the {money(s["trigger"])} trigger'
-        return 'holding'
+        # Dec 20 (audit): "being tested" only when price is actually back at the trigger
+        last = len(df) - 1
+        reach = (df.low[last] <= s['trigger'] + 0.25*a) if b > 0 else (df.high[last] >= s['trigger'] - 0.25*a)
+        rev = None
+        if s.get('kind') in ('breakout', 'breakdown') and s.get('brk') is not None:
+            rv = [k for k in range(s['brk']+1, len(df)) if (df.close[k] - s['trigger'])*b < 0]
+            rev = rv[0] if rv else None
+        tail_ = f' after reversing {self.d(rev)}' if rev is not None else ''   # kept in the short form too
+        if abs(c - s['trigger']) <= 0.5*a or reach: return f'being tested{tail_}: price is back near the {money(s["trigger"])} trigger'
+        return 'holding' + tail_
+
+    def lifecycle(self, s):
+        """Dec 20 (audit): early trigger, confirmation and where it stands now, each with its date.
+        Returns dict(early_i, conf_i, tgt_i, back)."""
+        df, c = self.df, self.c
+        b = 1 if s['bias'] == 'BULLISH' else -1
+        out = dict(early_i=None, conf_i=None, tgt_i=None, back=False)
+        e = s.get('early')
+        if e:
+            st = s.get('inval_i', e[2])
+            hit = [k for k in range(st, len(df)) if (df.close[k] - e[0])*b > 0]
+            out['early_i'] = hit[0] if hit else None
+        if s['stage'] == 'triggered' and s.get('brk') is not None:
+            k = out['conf_i'] = s['brk']
+            tgt = s.get('target')
+            if tgt is not None:
+                after = df.iloc[k:]
+                reach = after.high >= tgt if b > 0 else after.low <= tgt
+                if reach.any(): out['tgt_i'] = int(reach.idxmax())
+            out['back'] = (c - s['trigger'])*b < 0
+        return out
 
     def best(self, pattern=None, bias=None):
         """The setup to lead with. Dec 19 rule (Kaushik): re-read the pattern from the latest bars every run and lead
@@ -466,7 +506,8 @@ class TF:
         pattern is kept underneath with where it stands now (s['prior'])."""
         all_s = self.setups()
         for s in all_s:
-            n16, passed, cfg = self.score(s['bias'], s['trigger'], self.event(s))
+            # Dec 20 (audit): follow-through is measured only from a dated confirmation (the trigger close)
+            n16, passed, cfg = self.score(s['bias'], s['trigger'], s['brk'] if s['stage'] == 'triggered' and s.get('brk') is not None else None)
             s.update(score=int(n16), passed=passed, cfg=cfg)
         pick = [s for s in all_s if not pattern or (s['pattern'] == pattern and s['bias'] == bias)]
         if not pick: return None
@@ -474,9 +515,22 @@ class TF:
         older = [s for s in all_s if s is not lead and s['pattern'] != lead['pattern'] and self.event(s) < self.event(lead)]
         if older:
             o = max(older, key=lambda s: (s['kind'] in ('double', 'breakout', 'breakdown', 'ma'), s['score'], self.event(s)))
-            when = self.d(o['brk']) if o.get('brk') is not None else self.d(self.event(o))
-            lead['prior'] = dict(pattern=o['pattern'], bias=o['bias'], when=when, stage=o['stage'], status=self.status(o), inval=o.get('inval'),
-                                 text=f"Earlier: {o['pattern'][0].lower() + o['pattern'][1:]} ({o['bias'].lower()}, {when}): {self.status(o)}.")
+            # Dec 20 (audit): a dated break is the confirmation close, so say so (the reclaim close itself can be a day earlier)
+            st_o = self.status(o)
+            if o['kind'] in ('breakout', 'breakdown') and o.get('brk') is not None:
+                # Dec 20 (audit): a newer break of the same kind that has since reversed is the one to report
+                df, n, bo = self.df, len(self.df), 1 if o['kind'] == 'breakout' else -1
+                for j in range(n-1, o['brk'], -1):
+                    if j < 22: break
+                    bx = df.iloc[j-20:j]; L_ = bx.high.max() if bo > 0 else bx.low.min()
+                    pb_ = df.iloc[j-21:j-1]; Lp = pb_.high.max() if bo > 0 else pb_.low.min()
+                    if (df.close[j] - L_)*bo > 0 and (df.close[j-1] - Lp)*bo <= 0 and (self.c - L_)*bo <= 0:
+                        o = dict(o, trigger=L_, brk=j)
+                        st_o = f'failed: price closed back {"under" if bo > 0 else "over"} the {money(L_)} trigger'
+                        break
+            when = ('confirmed ' + self.d(o['brk'])) if o.get('brk') is not None else self.d(self.event(o))
+            lead['prior'] = dict(pattern=o['pattern'], bias=o['bias'], when=when, stage=o['stage'], status=st_o, inval=o.get('inval'),
+                                 text=f"Earlier: {o['pattern'][0].lower() + o['pattern'][1:]} ({o['bias'].lower()}, {when}): {st_o}.")
         return lead
 
 
@@ -544,7 +598,8 @@ def group_points(pts, side, a):
         lo, hi = min(prices), max(prices)
         if hi - lo < 0.0015*hi:
             lo, hi = lo*0.999, hi*1.001
-        recent = max(g, key=lambda x: (x[1], x[2] == 'sma200'))
+        # the zone's line sits at the point its label names first: an early-trigger level if it has one (Dec 20 audit)
+        recent = max(g, key=lambda x: (x[2].startswith('early_'), x[1], x[2] == 'sma200'))
         price = recent[0]
         lv.append(dict(lo=round(lo, 2), hi=round(hi, 2), price=round(min(max(price, lo), hi), 2), src=g))
     return lv
@@ -595,6 +650,17 @@ def candidate_levels(t, side, s=None):
                 z.setdefault('dtouch', []).append((float(x), r.datetime))
                 z['lo'], z['hi'] = round(min(z['lo'], x), 2), round(max(z['hi'], x), 2)
     front = [min(allz, key=lambda z: abs(z['price'] - c))]
+    # Dec 20 (audit): a support/resistance test names its zone in the WHY, so that exact zone is drawn as a level
+    if s and s.get('kind') == 'test' and (side == 'S') == (s['bias'] == 'BULLISH') and s.get('ref'):
+        df_ = t.df; col = df_.low if side == 'S' else df_.high
+        rp = [float(col[i]) for i in s['ref']]
+        tz = dict(price=float(s['trigger']), lo=round(min(rp), 2), hi=round(max(rp), 2), recent=True, test=True,
+                  src=[(float(col[i]), i, 'low' if side == 'S' else 'high') for i in s['ref']])
+        allz = [z for z in allz if not (z['lo'] <= tz['hi'] and z['hi'] >= tz['lo'])]   # zones it overlaps fold into it
+        front = [tz] + [z for z in front if z in allz]
+        rec = [z for z in rec if z in allz]; old = [z for z in old if z in allz]
+        if not any(z in allz for z in front[1:]) and allz:
+            front.append(min(allz, key=lambda z: abs(z['price'] - c)))
     if s:
         bull = s['bias'] == 'BULLISH'
         key = s['trigger'] if (side == 'R') == bull else s.get('inval')
@@ -604,7 +670,7 @@ def candidate_levels(t, side, s=None):
     return front + [z for z in rec if z not in front] + [z for z in old if z not in front]
 
 
-def recent_parts(t, src, side):
+def recent_parts(t, src, side, z=None):
     """Reason parts and ladder words for the recent points in a zone: the two newest bars, each with what it gives
     (close, high or low), then the 200-period SMA if it sits here."""
     unit = 'day' if t.tf == 'Daily' else 'week'
@@ -624,15 +690,18 @@ def recent_parts(t, src, side):
     if bits:
         p0 = '; '.join(bits)
         older = [i for i in bars if i < len(t.df) - 1 and any(k in ('rclose', 'rhigh', 'rlow') for _, j, k in rec if j == i)]
-        if older:
-            p0 += f"; {'no close above it' if side == 'R' else 'no close below it'} since"
+        if older and z is not None:     # Dec 20 (audit): only when every close since the oldest bar named really stayed on its side
+            after = t.df.close.iloc[min(bars):]
+            if (after.max() <= z['hi']) if side == 'R' else (after.min() >= z['lo']):
+                p0 += f"; no close {'above' if side == 'R' else 'below'} {short_money(z['hi'] if side == 'R' else z['lo'])} since"   # names the price it means
         parts.append(p0[0].upper() + p0[1:])
     return _recent_extra(t, src, side, parts, short)
 
 
-def touch_parts(t, z, side):
+def touch_parts(t, z, side, skip_prices=()):
     """'Nov 20 high (143.73) stopped there' for daily bars that reached the zone and closed back away from it."""
-    tt = sorted(z.get('dtouch', []), key=lambda x: x[1])[-2:]
+    tt = sorted([x for x in z.get('dtouch', []) if z['lo'] <= x[0] <= z['hi'] and not any(abs(x[0] - q) < 0.005 for q in skip_prices)],
+                key=lambda x: x[1])[-2:]   # only bars that reached the zone as drawn, and not a point the reason already names
     if not tt: return [], []
     names = ' and '.join(f"{ds(d, 'Daily', t.year)} {'high' if side == 'R' else 'low'} ({short_money(p)})" for p, d in tt)
     return [f"{names} stopped there"], [f"{ds(tt[-1][1], 'Daily', t.year)} {'high' if side == 'R' else 'low'}"]
@@ -645,8 +714,11 @@ def _recent_extra(t, src, side, parts, short):
             what = k[6:]
             D = t.d(i)
             if what == 'sma20':
-                parts.insert(0, f"20-{unit} SMA ({short_money(p)}), reclaimed {D}" if side == 'S' else f"20-{unit} SMA ({short_money(p)}), lost {D}")
-                short.insert(0, f'20-{unit} SMA, {"reclaimed" if side == "S" else "lost"} {D}')
+                bull = getattr(t, '_bull', side == 'S')
+                verb = 'reclaimed' if bull else 'lost'
+                back = '' if (side == 'S') == bull else f"; the close is back {'under' if bull else 'over'} it"
+                parts.insert(0, f"The {D} 20-{unit} SMA level ({short_money(p)}), {verb} that {unit}{back}")   # Dec 20: that day's SMA, not today's
+                short.insert(0, f'{D} 20-{unit} SMA level, {verb}' + ('' if not back else ', now back through'))
             else:
                 parts.insert(0, f"{D[0].upper() + D[1:]} {what} ({short_money(p)}), the early trigger; price closed back {'above' if side == 'S' else 'below'} it")
                 short.insert(0, f'{D} {what}, early trigger')
@@ -694,7 +766,7 @@ def describe(t, z, kind, extras):
     m = marks_for(t, z['lo'], z['hi'], z['price'])
     ups = [i for i, k in m if k == 'up']; dns = [i for i, k in m if k == 'down']
     src = sorted(z.get('src', []), key=lambda x: x[1])
-    parts, short = recent_parts(t, src, kind)
+    parts, short = recent_parts(t, src, kind, z)
     tp, ts = touch_parts(t, z, kind); parts += tp; short += ts
     extras = [e for e in extras if e[1] not in short]
     if src:
@@ -761,6 +833,13 @@ def projection_levels(t, s, side, have):
     return res
 
 
+def conf_txt(nm, v, z):
+    """Dec 20 (audit): say "sits in this zone" only when the line is inside it; otherwise how far outside it is."""
+    if z['lo'] <= v <= z['hi']: return f'{nm} ({short_money(v)}) sits in this zone'
+    edge = z['hi'] if v > z['hi'] else z['lo']
+    return f"{nm} ({short_money(v)}) sits just {'above' if v > z['hi'] else 'below'} this zone ({abs(v-edge)/edge*100:.2f}% from its {'top' if v > z['hi'] else 'bottom'})"
+
+
 def build_levels(t, s):
     c, a = t.c, t.atr
     bull = s['bias'] == 'BULLISH'
@@ -785,8 +864,8 @@ def build_levels(t, s):
                 if ntouch == 0 and not z.get('recent'): continue
                 sec.append(dict(kind=side, price=z['price'], lo=z['lo'], hi=z['hi'], short=sh.split('; ')[0]))
                 continue
-            extras = [(f'{nm} ({short_money(v)}) sits in this zone', nm) for v, nm in lines
-                      if not np.isnan(v) and z['lo']*(1-0.002) <= v <= z['hi']*(1+0.002)]
+            extras = [(conf_txt(nm, v, z), nm) for v, nm in lines
+                      if not np.isnan(v) and z['lo']*(1-0.002) <= v <= z['hi']*(1+0.002) and ((v >= c) if side == 'R' else (v <= c))]
             reason, sh, marks, ntouch = describe(t, z, side, extras)
             if ntouch == 0 and not z.get('recent'): continue
             chosen.append(dict(kind=side, price=z['price'], lo=z['lo'], hi=z['hi'], reason=reason, short=sh, marks=marks))
@@ -812,20 +891,31 @@ def build_levels(t, s):
 
 def make_spec(sym, t, s, asof_label, short_callout=False, ypad=None):
     bull = s['bias'] == 'BULLISH'
+    b_ = 1 if bull else -1
+    if s.get('early') and (s['early'][0] - s['trigger'])*b_ >= 0:
+        s['early'] = None          # Dec 20 (audit, NOW/IOT): an early trigger past the confirmation level is no early trigger
     levels, anchor, akind, _ = build_levels(t, s)
     df = t.df; c = t.c; n = len(df)
     stage = s['stage']
     show = STAGE_SHOW[stage]
     early = s.get('early')
     met_txt = None
-    if stage == 'forming' and early:
+    early_lost = bool(early) and stage == 'forming' and (t.c - early[0])*b_ <= 0   # Dec 20 (FIG, SNOW w): met, then lost again
+    if stage == 'forming' and early and not early_lost:
         show = 'confirmation pending'
         met_txt = f"Early trigger met at {money(early[0])}.  Confirmation: a {PER[t.tf]} close {'above' if bull else 'below'} {money(s['trigger'])}"
+    life = t.lifecycle(s); bsign = 1 if bull else -1
+    if stage == 'triggered':          # Dec 20 (audit): say when a target was already hit or price went back through
+        if life['tgt_i'] is not None: show = 'target met'
+        elif life['back']: show = 'back below trigger' if bull else 'back above trigger'
     badge = f"{s['bias']} · {show.upper()}"
     unit = 'day' if t.tf == 'Daily' else 'week'
     a_d = ds(anchor, 'Daily', t.year)
     r_anchor, r_kind = t.avwap_ref(); r_av = t.av_value(r_anchor)
-    av_ref = f"{ds(r_anchor, 'Daily', t.year)} {r_kind} AVWAP {money(r_av)} {'overhead' if r_av > c else 'below'}"
+    src_ = t.daily if t.daily is not None else t.full
+    since_ = src_[src_.datetime >= pd.Timestamp(r_anchor)]
+    r_est = ('vwap' not in since_.columns) or bool(since_.vwap.isna().any())     # Dec 20 (audit): say when it is an estimate
+    av_ref = f"{ds(r_anchor, 'Daily', t.year)} {r_kind} AVWAP {money(r_av)}{' (est.)' if r_est else ''} {'overhead' if r_av > c else 'below'}"
     inval_txt = s['inval_txt']
     p = s.get('prior')
     if p and p['bias'] == s['bias'] and p.get('inval') is not None and (p['inval'] - s['inval']) * (1 if bull else -1) < 0 \
@@ -843,6 +933,8 @@ def make_spec(sym, t, s, asof_label, short_callout=False, ypad=None):
         tgt_txt = ', then '.join(f"{money(l['price'])} ({l['id']})" for l in past[:2]) if past else 'n/a'
     else:
         tgt_txt = f'{money(tgt)} measured move'
+    if life['tgt_i'] is not None:
+        tgt_txt = f"{money(tgt)} measured move, reached {t.d(life['tgt_i'])}"
     trig_txt = s.get('trig_txt') or (f"Triggered: {t.d(s['brk'])} close {money(df.close[s['brk']])} {'above' if bull else 'below'} {money(s['trigger'])}"
                                      if stage == 'triggered' else f"{'Close above' if bull else 'Close below'} {money(s['trigger'])}")
     if stage == 'testing':
@@ -855,19 +947,45 @@ def make_spec(sym, t, s, asof_label, short_callout=False, ypad=None):
     yrs = round(vpn / (252 if vp_d or t.tf == 'Daily' else 52), 1)
     vp_label = f"{yrs:g}Y ({vpn} {'sessions' if vp_d or t.tf == 'Daily' else 'weeks'})"
     vp_desc = f"the last {yrs:g} years" if yrs != 1 else 'the last year'
-    stage_txt = {'triggered': 'triggered', 'testing': 'testing the level now',
-                 'forming': f"pending until a {PER[t.tf]} close {'above' if bull else 'below'} {money(s['trigger'])}"}[stage]
-    if met_txt:
-        stage_txt = None
+    # Dec 20 (audit): early trigger, confirmation and where it stands now, each on its own, with dates
+    ab = 'above' if bull else 'below'
+    parts = []
+    if early and life['early_i'] is not None:
+        parts.append(f"{early[1][0].upper() + early[1][1:]} on {t.d(life['early_i'])} at {money(early[0])}" +
+                     (f", but the {money(t.c)} close is back {'under' if bull else 'over'} it." if early_lost else '.'))
+    if stage == 'forming' and met_txt:
+        parts.append(f"Early trigger met. Confirmation still pending: a {PER[t.tf]} close {ab} {money(s['trigger'])}.")
+    elif stage == 'forming':
+        parts.append(f"Stage: pending until a {PER[t.tf]} close {ab} {money(s['trigger'])}.")
+    elif stage == 'testing':
+        parts.append('Stage: testing the level now.')
+    else:
+        k = life['conf_i']
+        then = float(t.full.s200.iloc[t.off + k]) if s['kind'] == 'ma' else s['trigger']
+        parts.append(f"Confirmed {t.d(k)}: close {money(df.close[k])} {ab} {money(then)}.")
+        if life['tgt_i'] is not None:
+            parts.append(f"Now: the {money(tgt)} target was reached {t.d(life['tgt_i'])}" +
+                         ('; price has moved back since.' if (c - tgt)*bsign < 0 else '.'))
+        elif life['back']:
+            parts.append(f"Now: the {money(c)} close is back {'under' if bull else 'over'} the {money(s['trigger'])} trigger.")
+        else:
+            parts.append(f"Now: holding {ab} the trigger.")
+    prior_txt = ' ' + s['prior']['text'] if s.get('prior') else ''
+    tail = ' ' + ' '.join(parts) + f" Fails on a {inval_short(s['inval_txt'])}." + prior_txt
     head = s['why'][0].upper() + s['why'][1:]
-    tail = (f" Stage: {stage_txt}." if stage_txt else
-            f" {early[1][0].upper() + early[1][1:]} met at {money(early[0])}. Early trigger met. Confirmation still pending:"
-            f" a {PER[t.tf]} close {'above' if bull else 'below'} {money(s['trigger'])}.") + f" Fails on a {inval_short(s['inval_txt'])}." + (' ' + s['prior']['text'] if s.get('prior') else '')
     why = head + tail
-    while len(dc.textwrap.wrap(why, 62)) > dc.WHY_MAX_LINES - 3 and len(head) > 40:   # trim the pattern's own detail, never the stage or the earlier pattern
-        h2 = re.sub(r', (?:(?!\. )[^,])+,', '', head, count=1)          # drop a side clause first (", dipping to 118.25,")
-        head = h2 if h2 != head else dc.textwrap.shorten(head, len(head) - 20, placeholder='.')
-        why = head + tail
+    while len(dc.textwrap.wrap(why, 62)) > dc.WHY_MAX_LINES - 3 and head.count('. ') >= 1:   # drop the pattern's last extra sentence first
+        head = head.rsplit('. ', 1)[0] + '.'; why = head + tail
+    # Dec 20 (audit: cut-off sentences): never cut inside a sentence. In order: the earlier pattern in short, then the
+    # pattern's own one-line reason (the callout's), then the earlier pattern left to the callout
+    fits = lambda w: len(dc.textwrap.wrap(w, 62)) <= dc.WHY_MAX_LINES - 3
+    if not fits(why) and s.get('prior'):
+        p_ = s['prior']; short_prior = f" Earlier: {p_['pattern'][0].lower() + p_['pattern'][1:]}, {p_['status'].split(':')[0].split(';')[0]}."
+        tail = tail.replace(prior_txt, short_prior); prior_txt = short_prior; why = head + tail
+    if not fits(why):
+        head = callout_why(t, s); why = head + tail
+    if not fits(why) and prior_txt:
+        tail = tail.replace(prior_txt, ''); why = head + tail
     # callout: points at the bar that matters (break, second low/high, or the test), box placed by draw_chart
     at_i = s['brk'] if s.get('brk') is not None else (s['ref'][1] if len(s['ref']) > 1 else (s['evt'] if s.get('evt') is not None else n-1))
     if s['kind'] == 'sweep':
@@ -875,7 +993,9 @@ def make_spec(sym, t, s, asof_label, short_callout=False, ypad=None):
     at_p = df.high[at_i] if (bull and s['kind'] in ('breakout', 'ma', 'ma20')) else (df.low[at_i] if bull else df.high[at_i])
     if s['kind'] == 'double':
         at_i = s['ref'][1]; at_p = df.low[at_i] if bull else df.high[at_i]
-    co_lines = [s['pattern'] + (f" ({show} {t.d(s['brk'])})" if stage == 'triggered' else f' ({show})')]
+    co_lines = [s['pattern'] + (f" (target met {t.d(life['tgt_i'])})" if stage == 'triggered' and life['tgt_i'] is not None else
+                                f" ({show})" if stage == 'triggered' and life['back'] else
+                                f" ({show} {t.d(s['brk'])})" if stage == 'triggered' else f' ({show})')]
     if met_txt:
         co_lines += wrap_lines(f"Early trigger met at {short_money(early[0])}; confirmation still pending", 46)
     co_lines += wrap_lines('Why: ' + callout_why(t, s), 46)
@@ -885,7 +1005,7 @@ def make_spec(sym, t, s, asof_label, short_callout=False, ypad=None):
                                f" on a {inval_short(s['inval_txt'])}", 46)
     if s.get('prior'):
         p = s['prior']
-        co_lines += wrap_lines(f"Earlier: {p['pattern'][0].lower() + p['pattern'][1:]}, {p['status'].split(':')[0].split(',')[0]}", 46)
+        co_lines += wrap_lines(f"Earlier: {p['pattern'][0].lower() + p['pattern'][1:]}, {p['status'].split(':')[0].split(', ')[0].split(';')[0]}", 46)
     spec = {
         'sym': sym, 'tf': t.tf, 'nbars': n, 'vp_bars': vpn, 'vp_label': vp_label, 'vp_desc': vp_desc, 'vp_daily': vp_d,
         'met_txt': met_txt, 'av_ref': av_ref,
@@ -899,8 +1019,12 @@ def make_spec(sym, t, s, asof_label, short_callout=False, ypad=None):
         'av_anchor': pd.Timestamp(anchor).strftime('%Y-%m-%d'),
         'av_label': f'AVWAP {a_d} {akind}', 'av_leg': f'AVWAP ({a_d} {akind})', 'av_desc': f'{a_d} {akind}',
         'gap_near': s['cfg']['gap_near'], 'retest': s['cfg']['retest'], 'htf_ok': s['cfg']['htf_ok'],
-        'event_age': s['cfg'].get('event_age'),
-        'why': why, 'trigger_txt': trig_txt, 'inval_txt': inval_txt, 'target_txt': tgt_txt,
+        'event_age': s['cfg'].get('event_age'), 'ft_event': s['cfg'].get('ft_event'),
+        'early_date': df.datetime[life['early_i']].strftime('%Y-%m-%d') if life['early_i'] is not None else None,
+        'conf_date': df.datetime[life['conf_i']].strftime('%Y-%m-%d') if life['conf_i'] is not None else None,
+        'target_hit': df.datetime[life['tgt_i']].strftime('%Y-%m-%d') if life['tgt_i'] is not None else None,
+        'back_through': bool(life['back']),
+        'why': why[:1].upper() + why[1:], 'trigger_txt': trig_txt, 'inval_txt': inval_txt, 'target_txt': tgt_txt,
         'bigbar': bigbar, 'vol_note': '',
         'callout': {'at': [df.datetime[at_i].strftime('%Y-%m-%d'), round(float(at_p), 2)], 'dx': 0, 'box': 'auto',
                     'conn': 'arc3,rad=0', 'lines': co_lines},
@@ -923,7 +1047,9 @@ def callout_why(t, s):
     if k == 'double':
         i1, i2, ni = s['ref']
         what = 'lows' if bull else 'highs'
-        return f"Two {what}, {t.d(i1)} and {t.d(i2)}, at the same price; {short_money(s['trigger'])} {'peak' if bull else 'low'} between them is the trigger."
+        p1, p2 = (df.low[i1], df.low[i2]) if bull else (df.high[i1], df.high[i2])
+        return (f"Two {what}, {t.d(i1)} and {t.d(i2)}, {abs(p1-p2)/min(p1, p2)*100:.1f}% apart; the {short_money(s['trigger'])} "
+                f"{'peak' if bull else 'low'} between them is the trigger.")
     if k == 'ma':
         lab = '200-day SMA' if t.tf == 'Daily' else '200-week SMA'
         return f"{t.d(s['brk'])} closed {'back above' if bull else 'below'} the {lab}; {s['cnt']} of the prior 20 {unit}s closed {'under' if bull else 'over'} it."
@@ -934,7 +1060,8 @@ def callout_why(t, s):
         j = s['sweep']
         return (f"{t.d(j)} {'dipped under' if bull else 'ran over'} the {t.d(s['ref'][0])} {'low' if bull else 'high'} "
                 f"({short_money(df.low[s['ref'][0]] if bull else df.high[s['ref'][0]])}) and closed back {'above' if bull else 'below'} it.")
-    return f"{t.d(s['brk'])} tested {'support' if bull else 'resistance'} at {short_money(s['trigger'])} ({len(s['ref'])} earlier swings) and closed {'up' if bull else 'down'}."
+    verb = {'near': 'came near', 'swept': 'swept ' + ('below' if bull else 'above') + ' and recovered'}.get(s.get('touch'), 'tested')
+    return f"{t.d(s['brk'])} {verb} {'support' if bull else 'resistance'} at {short_money(s['trigger'])} ({len(s['ref'])} earlier swings) and closed {'up' if bull else 'down'}."
 
 
 def inval_short(txt):
