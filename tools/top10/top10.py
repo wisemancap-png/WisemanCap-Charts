@@ -764,20 +764,27 @@ def projection_levels(t, s, side, have):
 def build_levels(t, s):
     c, a = t.c, t.atr
     bull = s['bias'] == 'BULLISH'
-    need = {'R': 3, 'S': 1} if bull else {'R': 1, 'S': 3}
+    # Dec 3: Bullish = 3 resistances + support, Bearish = 3 supports + resistance; Dec 19: at least two each side,
+    # plus up to two secondary levels each side in a smaller row
+    need = {'R': 3, 'S': 2} if bull else {'R': 2, 'S': 3}
     sma = {p: t.full[f's{p}'].iloc[-1] for p in (50, 200)}
     anchor, akind = t.avwap_anchor(s['bias']); r_anchor, r_kind = t.avwap_ref()
     unit = 'day' if t.tf == 'Daily' else 'week'
     lines = [(sma[50], f'50-{unit} SMA'), (sma[200], f'200-{unit} SMA'),
              (t.av_value(anchor), f"AVWAP from the {ds(anchor, 'Daily', t.year)} {akind}"),
              (t.av_value(r_anchor), f"AVWAP from the {ds(r_anchor, 'Daily', t.year)} {r_kind}")]
-    levels = []; complete = True
+    levels = []; complete = True; secondary = []
     for side in ('R', 'S'):
         zones = candidate_levels(t, side, s)
-        chosen = []
+        chosen = []; sec = []
         for z in zones:
-            if len(chosen) >= need[side]: break
-            if any(abs(z['price'] - x['price']) < min(0.6*a, 0.03*c) for x in chosen): continue
+            if len(sec) >= 2: break
+            if any(abs(z['price'] - x['price']) < min(0.6*a, 0.03*c) for x in chosen + sec): continue
+            if len(chosen) >= need[side]:
+                _, sh, _, ntouch = describe(t, z, side, [])
+                if ntouch == 0 and not z.get('recent'): continue
+                sec.append(dict(kind=side, price=z['price'], lo=z['lo'], hi=z['hi'], short=sh.split('; ')[0]))
+                continue
             extras = [(f'{nm} ({short_money(v)}) sits in this zone', nm) for v, nm in lines
                       if not np.isnan(v) and z['lo']*(1-0.002) <= v <= z['hi']*(1+0.002)]
             reason, sh, marks, ntouch = describe(t, z, side, extras)
@@ -794,11 +801,12 @@ def build_levels(t, s):
                     reason += f' Tested {len(m)}x ({list_dates(t, [i for i, _ in m])}).'
                 chosen.append(dict(kind=side, price=p, lo=lo, hi=hi, reason=reason, short=sh,
                                    marks=[[t.df.datetime[i].strftime('%Y-%m-%d'), k] for i, k in m]))
-        chosen.sort(key=lambda x: abs(x['price']-c))
-        for k, l in enumerate(chosen, 1):
+        chosen.sort(key=lambda x: abs(x['price']-c)); sec.sort(key=lambda x: abs(x['price']-c))
+        for k, l in enumerate(chosen + sec, 1):
             l['id'] = f'{side}{k}'
-        levels += chosen
+        levels += chosen; secondary += sec
     levels.sort(key=lambda x: -x['price'])
+    t._secondary = sorted(secondary, key=lambda x: -x['price'])
     return levels, anchor, akind, complete
 
 
@@ -957,7 +965,7 @@ def build(a):
     keep = {}
     for sym in syms:
         try:
-            daily = load_daily(os.path.join(a.bars, sym + '.csv'), volumes, sym)
+            daily = add_vwap(load_daily(os.path.join(a.bars, sym + '.csv'), volumes, sym), os.path.join(a.vwap, sym + '.csv') if a.vwap else None)
         except Exception as e:
             skipped.append(f'{sym}: unreadable ({e})'); continue
         if daily.datetime.iloc[-1].date() != asof:
@@ -1014,7 +1022,7 @@ def build(a):
                 if build_levels(t, s)[3] or nb == len(t.full): break
         wk_last = None
         if tf == 'Weekly':
-            daily = load_daily(os.path.join(a.bars, sym + '.csv'), volumes, sym)
+            daily = add_vwap(load_daily(os.path.join(a.bars, sym + '.csv'), volumes, sym), os.path.join(a.vwap, sym + '.csv') if a.vwap else None)
             wk_last = last_close_of_week(daily, t.df.datetime.iloc[-1]).date()
             week_label = 'Week ending ' + wk_last.strftime('%A, %B %-d, %Y')
         sp = os.path.join(a.work, 'specs', f'{sym}_{tf.lower()}.json')
@@ -1073,7 +1081,10 @@ def entry_for(rank, sym, tf, t, s, spec, png, wk_last):
             'pattern': s['pattern'], 'score': s['score'], 'close': round(c, 2),
             'trigger': spec['trigger_txt'], 'invalidation': spec['inval_txt'], 'target': spec['target_txt'],
             'why': s['why'], 'passed': s['passed'],
-            'levels': [{'id': l['id'], 'price': l['price'], 'pct': round((l['price']/c-1)*100, 1), 'reason': l['reason']} for l in spec['levels']],
+            # the site's list under each chart keeps the Dec 3 four (Bullish R1-R3 + S1, Bearish S1-S3 + R1; its
+            # worker accepts exactly four); the chart itself shows two or more each side and the secondary row
+            'levels': [{'id': l['id'], 'price': l['price'], 'pct': round((l['price']/c-1)*100, 1), 'reason': l['reason']}
+                       for l in spec['levels'] if l['id'] in (('R1', 'R2', 'R3', 'S1') if s['bias'] == 'BULLISH' else ('R1', 'S1', 'S2', 'S3'))],
             'asof_note': asof_txt, 'png': os.path.basename(png)}
 
 
@@ -1085,6 +1096,7 @@ def main():
     b.add_argument('--asof', required=True)
     b.add_argument('--work', required=True)
     b.add_argument('--volumes')
+    b.add_argument('--vwap', help='folder of <SYM>.csv (date,vw): each session\'s VWAP from Massive daily bars; the AVWAP uses it')
     b.add_argument('--n', type=int, default=10)
     b.add_argument('--symbols', help='comma list, for testing')
     b.add_argument('--week-done', choices=['yes', 'no'], help='override: is asof the last trading day of its week?')
