@@ -31,7 +31,7 @@ Bullish entries show 3 resistance levels above and 1 support below; bearish ones
 and 1 resistance above. Every level's reason is built from the bars: the swings it comes from and
 every bar that tested it (the same marker rule draw_chart.py enforces).
 """
-import argparse, json, math, os, subprocess, sys, datetime as dt
+import argparse, json, math, os, re, subprocess, sys, datetime as dt
 import numpy as np, pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -43,6 +43,13 @@ NB = {'Daily': 313, 'Weekly': 157}           # chart window: daily ~15 months, w
 KF = {'Daily': 5, 'Weekly': 3}               # fractal half-width for swing points
 REASON_LINES = 3                             # draw_chart allows 4; 3 always fits the level box
 STAGE_RANK = {'triggered': 0, 'testing': 1, 'forming': 2}
+# Dec 19 2026 rules (Kaushik, "Yes, make those changes" / "I want to make the best charts"):
+STAGE_SHOW = {'triggered': 'triggered', 'testing': 'testing', 'forming': 'pending'}   # what the chart says
+VP_BARS = {'Daily': 252, 'Weekly': 504}      # volume profile / POC: 1 year on daily charts, 2 years on weekly (daily bars)
+RECENT = {'Daily': 63, 'Weekly': 26}         # bars that count as recent for levels (about 3 and 6 months)
+PER = {'Daily': 'daily', 'Weekly': 'weekly'}
+NAMES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'names.json'))) \
+    if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'names.json')) else {}
 # NYSE full-day holidays that fall on a weekday (used only to tell the week's last trading day)
 HOLIDAYS = {'2026-12-25', '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18',
             '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24', '2028-01-17', '2028-02-21', '2028-04-14',
@@ -107,10 +114,20 @@ def weekly_from_daily(daily, include_last_week):
 
 def write_csv(df, path):
     d = df.sort_values('datetime', ascending=False)
+    vw = 'vwap' in d.columns
     with open(path, 'w') as f:
-        f.write('datetime;open;high;low;close;volume\n')
+        f.write('datetime;open;high;low;close;volume' + (';vwap' if vw else '') + '\n')
         for r in d.itertuples():
-            f.write(f'{r.datetime.strftime("%Y-%m-%d")};{r.open:.5f};{r.high:.5f};{r.low:.5f};{r.close:.5f};{int(r.volume)}\n')
+            f.write(f'{r.datetime.strftime("%Y-%m-%d")};{r.open:.5f};{r.high:.5f};{r.low:.5f};{r.close:.5f};{int(r.volume)}'
+                    + ((';' + ('' if pd.isna(r.vwap) else f'{r.vwap:.4f}')) if vw else '') + '\n')
+
+
+def add_vwap(df, path):
+    """Each session's own VWAP (Massive daily bars, "vw"), from a CSV date,vw. The AVWAP uses it where present."""
+    if not path or not os.path.exists(path): return df
+    v = pd.read_csv(path); v['datetime'] = pd.to_datetime(v['date'])
+    df = df.drop(columns=['vwap'], errors='ignore').merge(v[['datetime', 'vw']].rename(columns={'vw': 'vwap'}), on='datetime', how='left')
+    return df
 
 
 def vol_ratio(df):
@@ -121,8 +138,10 @@ def vol_ratio(df):
 
 # ------------------------------------------------------------------ analysis on one timeframe
 class TF:
-    def __init__(self, full, wk, tf, nb=None):
+    def __init__(self, full, wk, tf, nb=None, daily=None):
         self.full = full.reset_index(drop=True)
+        # daily bars behind both charts' AVWAP and the weekly volume profile (Dec 19: "the same daily data on both charts")
+        self.daily = self.full if tf == 'Daily' else (daily.reset_index(drop=True) if daily is not None else None)
         self.tf = tf
         self.wk = wk
         self.nb = min(nb or NB[tf], len(full))
@@ -142,13 +161,45 @@ class TF:
     def d(self, i):  # window index -> date text
         return ds(self.df.datetime[i], self.tf, self.year)
 
-    def avwap_anchor(self, bias):
-        w = self.df.tail(252 if self.tf == 'Daily' else 52)
-        if bias == 'BULLISH':
-            i = w.low.idxmin(); kind = 'low'
-        else:
-            i = w.high.idxmax(); kind = 'high'
-        return self.df.datetime[i], kind
+    def pivots(self):
+        """The 52-week high and low on daily bars (weekly bars if no daily data): [(date, 'high'|'low'), ...], newest first."""
+        d = self.daily if self.daily is not None else self.df
+        w = d.tail(252 if self.daily is not None else 52)
+        out = [(d.datetime[int(w.high.idxmax())], 'high'), (d.datetime[int(w.low.idxmin())], 'low')]
+        return sorted(out, key=lambda x: x[0], reverse=True)
+
+    def avwap_anchor(self, bias=None):
+        """The one plotted AVWAP (Wiseman one-line rule): anchored at the latest major pivot, the 52-week high or low,
+        whichever came last, on daily bars. Dec 19 2026: NVDA anchors at the Dec 16 low ($132.76 on both charts);
+        the other pivot's AVWAP (the Oct 6 high) is quoted as a reference only (avwap_ref)."""
+        return self.pivots()[0]
+
+    def avwap_ref(self):
+        return self.pivots()[1]
+
+    def av(self, anchor):
+        """AVWAP series on this timeframe's full bars, from daily data when there is some."""
+        return dc.avwap_on(self.full, None if self.tf == 'Daily' else self.daily, anchor)
+
+    def av_value(self, anchor):
+        d = self.daily if self.daily is not None else self.full
+        return float(dc.avwap(d, anchor).iloc[-1])
+
+    def confirm_level(self, j, b):
+        """The close a turn at bar j must clear to count (Dec 19 rule: pending until the real trigger closes). For a
+        rebound (b=1) it is the closing high of the last bounce before bar j: the latest close above bar j's close that
+        closed higher than the bars either side. Mirror image for a drop. Looks back up to 12 bars."""
+        df = self.df; cj = df.close[j]
+        for i in range(j-1, max(0, j-13), -1):
+            x = df.close[i]
+            if (x - cj)*b > 0 and (x - df.close[i-1])*b >= 0 and (x - df.close[i+1])*b >= 0:
+                return float(x), i
+        w = df.close[max(0, j-12):j]
+        w = w[(w - cj)*b > 0]
+        if len(w):
+            i = int(w.idxmin() if b > 0 else w.idxmax())
+            return float(df.close[i]), i
+        return None, None
 
     def gaps(self):
         """Unfilled gaps in the window: (bottom, top) of each."""
@@ -193,14 +244,17 @@ class TF:
         if len(m) < 14 or np.isnan(s10.iloc[-1]): return False
         return np.sign(m.iloc[-1]-s10.iloc[-1]) == b and np.sign(s10.iloc[-1]-s10.iloc[-3]) == b
 
-    def score(self, bias, trigger):
+    def score(self, bias, trigger, event_i=None):
         anchor, _ = self.avwap_anchor(bias)
-        av = dc.avwap(self.full, anchor).iloc[-1]
-        if self._vp is None: self._vp = dc.vprofile(self.full.tail(self.nb), 60)
+        av = self.av_value(anchor)
+        if self._vp is None:
+            src, nb = (self.daily, VP_BARS[self.tf]) if self.daily is not None else (self.full, VP_BARS[self.tf] // (5 if self.tf == 'Weekly' else 1))
+            self._vp = dc.vprofile(src.tail(nb), 60)
         bins, v, poc, val, vah = self._vp
         sma = {p: self.full[f's{p}'].iloc[-1] for p in (20, 50, 200) if not np.isnan(self.full[f's{p}'].iloc[-1])}
         b = 1 if bias == 'BULLISH' else -1
         cfg = {'bias': bias, 'trigger': trigger, 'tf': self.tf, 'nbars': self.nb,
+               'event_age': None if event_i is None else len(self.df) - 1 - int(event_i),
                'gap_near': self.gap_near(trigger), 'retest': self.retest(trigger, b), 'htf_ok': bool(self.htf(b))}
         res = dc.score(self.full.copy(), self.wk, cfg, sma, av, bins, v)
         return sum(p for _, p in res), [n for n, p in res if p], cfg
@@ -317,18 +371,113 @@ class TF:
                                     f'into the {short_money(lo_)}-{short_money(hi_)} {"support" if kind == "S" else "resistance"} ({len(grp)} swings: {dates}), '
                                     f'and closed {"up" if kind == "S" else "down"} at {short_money(c)}.'))
                 break
+        # 5. 20-period SMA reclaim / loss in the last 3 bars, after 8+ of the 10 bars before on the other side
+        #    (Dec 19, Kaushik: "Why are you not calling the change in patterns?": NVDA closed back over its 20-day)
+        s20 = self.full.s20.tail(n).reset_index(drop=True)
+        lab20 = '20-day SMA' if self.tf == 'Daily' else '20-week SMA'
+        s50 = self.full.s50.iloc[-1]
+        def ctx50(above):   # the bigger trend, so a short-term turn is never read on its own
+            if np.isnan(s50) or (c > s50) != above: return ''
+            return f' It is still {"above" if above else "under"} the 50-{"day" if self.tf == "Daily" else "week"} SMA ({short_money(s50)}).'
+        for j in range(max(11, n-3), n):
+            if np.isnan(s20[j]) or np.isnan(s20[j-10]): continue
+            prev = df.close[j-10:j] < s20[j-10:j]
+            if df.close[j] > s20[j] and df.close[j-1] <= s20[j-1] and prev.sum() >= 8 and c > s20.iloc[-1]:
+                trig, ti, k = self._confirm(j, 1, float(s20.iloc[-1])); early = (float(s20[j]), f"{lab20.replace(' SMA', '')} reclaim", j, 'sma20')
+                out.append(dict(bias='BULLISH', stage='triggered' if k is not None else 'forming', trigger=trig, trig_i=ti, early=early, inval_i=j, kind='ma20', ref=[], brk=k, evt=j, cnt=int(prev.sum()),
+                                pattern=f'Reclaimed the {lab20}', inval=df.low[j], inval_txt=f'Close below {money(df.low[j])} ({self.d(j)} low)', target=None,
+                                trig_txt=self._trig_txt(trig, ti, k, 1, f'Triggered: {self.d(j)} close {money(df.close[j])} above the {lab20} ({money(s20[j])})'),
+                                why=f'{self.d(j)} closed {short_money(df.close[j])}, back above the {lab20} ({short_money(s20[j])}); {int(prev.sum())} of the previous 10 {"days" if self.tf == "Daily" else "weeks"} had closed below it.' + ctx50(False)))
+            if df.close[j] < s20[j] and df.close[j-1] >= s20[j-1] and (~prev).sum() >= 8 and c < s20.iloc[-1]:
+                trig, ti, k = self._confirm(j, -1, float(s20.iloc[-1])); early = (float(s20[j]), f"{lab20.replace(' SMA', '')} loss", j, 'sma20')
+                out.append(dict(bias='BEARISH', stage='triggered' if k is not None else 'forming', trigger=trig, trig_i=ti, early=early, inval_i=j, kind='ma20', ref=[], brk=k, evt=j, cnt=int((~prev).sum()),
+                                pattern=f'Lost the {lab20}', inval=df.high[j], inval_txt=f'Close above {money(df.high[j])} ({self.d(j)} high)', target=None,
+                                trig_txt=self._trig_txt(trig, ti, k, -1, f'Triggered: {self.d(j)} close {money(df.close[j])} below the {lab20} ({money(s20[j])})'),
+                                why=f'{self.d(j)} closed {short_money(df.close[j])}, below the {lab20} ({short_money(s20[j])}); {int((~prev).sum())} of the previous 10 {"days" if self.tf == "Daily" else "weeks"} had closed above it.' + ctx50(True)))
+        # 6. sweep and rebound / sweep and reject (a failed breakdown or breakout) in the last 3 bars: the bar ran
+        #    past the lowest low (highest high) of the 3 bars before it and closed back inside, in the strong half of
+        #    its range. Triggered once a close clears the high (low) of the bar before the sweep.
+        for j in range(max(4, n-3), n):
+            prior = df.iloc[j-3:j]
+            rng = df.high[j] - df.low[j]
+            if rng <= 0: continue
+            lowp, hip = prior.low.min(), prior.high.max()
+            li, hi_i = int(prior.low.idxmin()), int(prior.high.idxmax())
+            if df.low[j] < lowp and df.close[j] > lowp and (df.close[j] - df.low[j]) >= 0.5*rng and c > lowp and df.low[j:].min() >= df.low[j]:
+                trig, ti, k = self._confirm(j, 1, float(df.high[j-1]))
+                early = (float(df.high[j-1]), 'early rebound trigger', j-1, 'high') if (df.close[j:] > df.high[j-1]).any() else None
+                out.append(dict(bias='BULLISH', stage='triggered' if k is not None else 'forming', trigger=trig, trig_i=ti, early=early, inval_i=j, kind='sweep', ref=[li, j], brk=k, sweep=j,
+                                pattern='Sweep and rebound', inval=df.low[j], inval_txt=f'Close below {money(df.low[j])} (sweep low)', target=None,
+                                trig_txt=self._trig_txt(trig, ti, k, 1),
+                                why=f'{self.d(j)} swept the {self.d(li)} low ({short_money(lowp)}), dipping to {short_money(df.low[j])}, and closed back above it at {short_money(df.close[j])}.'))
+            if df.high[j] > hip and df.close[j] < hip and (df.high[j] - df.close[j]) >= 0.5*rng and c < hip and df.high[j:].max() <= df.high[j]:
+                trig, ti, k = self._confirm(j, -1, float(df.low[j-1]))
+                early = (float(df.low[j-1]), 'early breakdown trigger', j-1, 'low') if (df.close[j:] < df.low[j-1]).any() else None
+                out.append(dict(bias='BEARISH', stage='triggered' if k is not None else 'forming', trigger=trig, trig_i=ti, early=early, inval_i=j, kind='sweep', ref=[hi_i, j], brk=k, sweep=j,
+                                pattern='Sweep and reject', inval=df.high[j], inval_txt=f'Close above {money(df.high[j])} (sweep high)', target=None,
+                                trig_txt=self._trig_txt(trig, ti, k, -1),
+                                why=f'{self.d(j)} swept the {self.d(hi_i)} high ({short_money(hip)}), running to {short_money(df.high[j])}, and closed back under it at {short_money(df.close[j])}.'))
         return out
 
+    def _confirm(self, j, b, fallback):
+        """(trigger, index of the bar it comes from or None, index of the first close through it or None)."""
+        trig, ti = self.confirm_level(j, b)
+        if trig is None: trig = fallback
+        done = [k for k in range(j, len(self.df)) if (self.df.close[k] - trig)*b > 0]
+        return float(trig), ti, (done[0] if done else None)
+
+    def _trig_txt(self, trig, ti, k, b, plain=None):
+        if ti is None and plain and k is not None: return plain
+        src = f" ({self.d(ti)} close)" if ti is not None else ''
+        if k is not None:
+            return f"Triggered: {self.d(k)} close {'above' if b > 0 else 'below'} {money(trig)}{src}"
+        return f"{PER[self.tf].capitalize()} close {'above' if b > 0 else 'below'} {money(trig)}{src}"
+
+    def event(self, s):
+        """Window index of the bar that made the setup what it is now: the trigger, the sweep or test, or the last swing."""
+        if s.get('brk') is not None: return s['brk']
+        if s.get('sweep') is not None: return s['sweep']
+        if s.get('evt') is not None: return s['evt']
+        return max(s['ref']) if s['ref'] else len(self.df) - 1
+
+    def status(self, s):
+        """Where an earlier setup stands at today's close, in a few words: holding, tested, failing, target reached, void."""
+        df, c, a = self.df, self.c, self.atr
+        b = 1 if s['bias'] == 'BULLISH' else -1
+        e = self.event(s)
+        after = df.iloc[e:]
+        if s['stage'] != 'triggered':
+            if (c - s['inval']) * b < 0: return 'void, price went through its invalidation'
+            return 'still pending, not triggered'
+        tgt = s.get('target')
+        if tgt is not None and ((after.high.max() >= tgt) if b > 0 else (after.low.min() <= tgt)):
+            ti = int((after.high >= tgt).idxmax() if b > 0 else (after.low <= tgt).idxmax())
+            back = (c - tgt) * b < 0
+            return f'target {money(tgt)} reached {self.d(ti)}' + ('; price has pulled back since' if back and b > 0 else
+                                                                   '; price has bounced since' if back else '')
+        if (c - s['inval']) * b < 0: return f'failed: price closed through {money(s["inval"])}'
+        if (c - s['trigger']) * b < 0: return f'failing: price is back {"under" if b > 0 else "over"} the {money(s["trigger"])} trigger'
+        if abs(c - s['trigger']) <= a: return f'being tested: price is back near the {money(s["trigger"])} trigger'
+        return 'holding'
+
     def best(self, pattern=None, bias=None):
-        best = None
-        for s in self.setups():
-            if pattern and (s['pattern'] != pattern or s['bias'] != bias): continue
-            n16, passed, cfg = self.score(s['bias'], s['trigger'])
+        """The setup to lead with. Dec 19 rule (Kaushik): re-read the pattern from the latest bars every run and lead
+        with the NEWEST setup (reclaim, sweep, reversal, breakout ...), never a stale label; the strongest older
+        pattern is kept underneath with where it stands now (s['prior'])."""
+        all_s = self.setups()
+        for s in all_s:
+            n16, passed, cfg = self.score(s['bias'], s['trigger'], self.event(s))
             s.update(score=int(n16), passed=passed, cfg=cfg)
-            key = (s['score'], -STAGE_RANK[s['stage']], -abs(self.c - s['trigger'])/self.c)
-            if best is None or key > best[0]:
-                best = (key, s)
-        return best[1] if best else None
+        pick = [s for s in all_s if not pattern or (s['pattern'] == pattern and s['bias'] == bias)]
+        if not pick: return None
+        lead = max(pick, key=lambda s: (self.event(s), s['score'], -STAGE_RANK[s['stage']], -abs(self.c - s['trigger'])/self.c))
+        older = [s for s in all_s if s is not lead and s['pattern'] != lead['pattern'] and self.event(s) < self.event(lead)]
+        if older:
+            o = max(older, key=lambda s: (s['kind'] in ('double', 'breakout', 'breakdown', 'ma'), s['score'], self.event(s)))
+            when = self.d(o['brk']) if o.get('brk') is not None else self.d(self.event(o))
+            lead['prior'] = dict(pattern=o['pattern'], bias=o['bias'], when=when, stage=o['stage'], status=self.status(o), inval=o.get('inval'),
+                                 text=f"Earlier: {o['pattern'][0].lower() + o['pattern'][1:]} ({o['bias'].lower()}, {when}): {self.status(o)}.")
+        return lead
 
 
 # ------------------------------------------------------------------ levels with reasons
@@ -349,8 +498,165 @@ def list_dates(t, idx, cap=3):
     return ('latest ' + s) if len(idx) > cap else s
 
 
-def candidate_levels(t, side):
-    """Zones above (side='R') or below (side='S') the last close, from swing points, SMAs and the AVWAP."""
+def recent_points(t, side):
+    """Recent levels (Dec 19 rule: recent levels first): within the last RECENT bars, the highs (lows) not taken out
+    since, the closing highs of bounces (closing lows of drops) no later bar has closed beyond, this bar's own high
+    (low), and the 200-period SMA."""
+    df, c = t.df, t.c; n = len(df); s0 = max(1, n - RECENT[t.tf])
+    pts = []; b = 1 if side == 'R' else -1
+    ext = df.high if side == 'R' else df.low
+    e_best = None; c_best = c
+    for i in range(n-1, s0-1, -1):
+        x = ext[i]
+        if e_best is None or (x - e_best)*b > 0:
+            if (x - c*(1 + 0.004*b))*b > 0:
+                pts.append((float(x), i, ('p' if i == n-1 else 'r') + ('high' if b > 0 else 'low')))
+            e_best = x
+        if i < n-1 and (df.close[i] - c_best)*b > 0:
+            turn = (df.close[i] - df.close[i-1])*b >= 0 and (df.close[i] - df.close[i+1])*b >= 0   # a bounce's closing high (drop's closing low)
+            if turn and (df.close[i] - c*(1 + 0.004*b))*b > 0:
+                pts.append((float(df.close[i]), i, 'rclose'))
+            c_best = df.close[i]
+    seen = {(p[1], p[2][1:]) for p in pts}
+    for i in range(max(2, s0), n-2):
+        x = ext[i]; w = ext[i-2:i+3]
+        if (x == w.max() if b > 0 else x == w.min()) and (x - c*(1 + 0.004*b))*b > 0 and (i, 'high' if b > 0 else 'low') not in seen:
+            pts.append((float(x), i, 'rswing'))
+    s200 = t.full.s200.iloc[-1]
+    if not np.isnan(s200) and (s200 - c*(1 + 0.004*b))*b > 0:
+        pts.append((float(s200), n-1, 'sma200'))
+    return pts
+
+
+def group_points(pts, side, a):
+    pts = sorted(pts, key=lambda p: p[0], reverse=(side == 'S'))
+    groups = []
+    for p in pts:
+        tol = max(0.006*p[0], 0.2*a)   # tighter than the old swing zones: recent levels stay distinct
+        for g in groups:
+            if abs(p[0]-g[0][0]) <= tol:
+                g.append(p); break
+        else:
+            groups.append([p])
+    lv = []
+    for g in groups:
+        prices = [p for p, _, _ in g]
+        lo, hi = min(prices), max(prices)
+        if hi - lo < 0.0015*hi:
+            lo, hi = lo*0.999, hi*1.001
+        recent = max(g, key=lambda x: (x[1], x[2] == 'sma200'))
+        price = recent[0]
+        lv.append(dict(lo=round(lo, 2), hi=round(hi, 2), price=round(min(max(price, lo), hi), 2), src=g))
+    return lv
+
+
+def candidate_levels(t, side, s=None):
+    """Zones above (side='R') or below (side='S') the last close. Recent levels come first (nearest first), then the
+    older swing zones (nearest first); each zone dict carries recent=True/False. The lead setup's own trigger close
+    (s['trig_i']) is always among the recent points, so the level the chart waits on is drawn and explained."""
+    c, a = t.c, t.atr
+    pts = recent_points(t, side)
+    if s and s.get('trig_i') is not None and ((s['trigger'] > c) == (side == 'R')):
+        if not any(p[1] == s['trig_i'] and p[2] == 'rclose' for p in pts):
+            pts.append((float(s['trigger']), s['trig_i'], 'rclose'))
+    b = 1 if side == 'R' else -1
+    if s and s.get('early') and (s['early'][0] - c)*b > 0:
+        pts.append((float(s['early'][0]), s['early'][2], 'early_' + s['early'][3]))
+    inval = s.get('inval') if s else None
+    if inval is not None and (inval - c)*b > 0 and s.get('inval_i') is not None \
+            and not any(abs(p[0] - inval) < 1e-6 for p in pts):
+        pts.append((float(inval), s['inval_i'], 'rlow' if b < 0 else 'rhigh'))
+    rec = group_points(pts, side, a)
+    for z in rec: z['recent'] = True
+    old = old_levels(t, side)
+    for z in old:
+        z['recent'] = False
+        tol = max(0.006*z['price'], 0.15*a)
+        hit = [r for r in rec if abs(r['price'] - z['price']) <= tol
+               and max(r['hi'], z['hi']) - min(r['lo'], z['lo']) <= 0.03*z['price']]
+        if hit:   # an older swing zone at a recent level: one zone, recent, with both sources
+            r = hit[0]; r['src'] = r['src'] + z['src']
+            r['lo'], r['hi'] = round(min(r['lo'], z['lo']), 2), round(max(r['hi'], z['hi']), 2)
+            z['merged'] = True
+    old = [z for z in old if not z.get('merged')]
+    rec.sort(key=lambda z: abs(z['price'] - c))
+    allz = rec + old
+    if not allz: return []
+    # Dec 19 (Kaushik): "Show the nearest meaningful level first ... Keep $143.44–$143.73 as the first resistance
+    # zone. Keep $134.57 as the daily setup's fail level". So: the nearest zone, then the zone that decides the
+    # setup (its trigger on the setup's side, its fail level on the other side), then recent, then older zones.
+    dd = t.daily if t.daily is not None else t.full
+    tail = dd.iloc[-RECENT['Daily']-1:-1]
+    for z in allz:
+        for r in tail.itertuples():
+            x = r.high if side == 'R' else r.low
+            if z['lo']*0.997 <= x <= z['hi']*1.003 and ((r.close < z['lo']) if side == 'R' else (r.close > z['hi'])) \
+                    and max(z['hi'], x) - min(z['lo'], x) <= 0.03*z['price']:
+                z.setdefault('dtouch', []).append((float(x), r.datetime))
+                z['lo'], z['hi'] = round(min(z['lo'], x), 2), round(max(z['hi'], x), 2)
+    front = [min(allz, key=lambda z: abs(z['price'] - c))]
+    if s:
+        bull = s['bias'] == 'BULLISH'
+        key = s['trigger'] if (side == 'R') == bull else s.get('inval')
+        if key is not None:
+            kz = [z for z in allz if z['lo']*0.998 <= key <= z['hi']*1.002 and z not in front]
+            front += kz[:1]
+    return front + [z for z in rec if z not in front] + [z for z in old if z not in front]
+
+
+def recent_parts(t, src, side):
+    """Reason parts and ladder words for the recent points in a zone: the two newest bars, each with what it gives
+    (close, high or low), then the 200-period SMA if it sits here."""
+    unit = 'day' if t.tf == 'Daily' else 'week'
+    rec = [x for x in src if x[2] in ('phigh', 'plow', 'rhigh', 'rlow', 'rclose', 'rswing')]
+    parts, short = [], []
+    bars = sorted({i for _, i, _ in rec}, reverse=True)[:2]
+    word = {'rclose': 'close', 'rhigh': 'high', 'rlow': 'low', 'phigh': 'high', 'plow': 'low',
+            'rswing': 'swing high' if side == 'R' else 'swing low'}
+    bits = []
+    for i in bars:
+        its = sorted([x for x in rec if x[1] == i], key=lambda x: x[2] != 'rclose')
+        d = t.d(i)
+        what = ' and '.join(f"{word[k]} ({short_money(p)})" for p, _, k in its)
+        own = f", this {unit}'s {'high' if side == 'R' else 'low'}" if i == len(t.df) - 1 else ''
+        bits.append(f'{d} {what}{own}')
+        short.append(f"{d} {'/'.join(word[k] for _, _, k in its)}")
+    if bits:
+        p0 = '; '.join(bits)
+        older = [i for i in bars if i < len(t.df) - 1 and any(k in ('rclose', 'rhigh', 'rlow') for _, j, k in rec if j == i)]
+        if older:
+            p0 += f"; {'no close above it' if side == 'R' else 'no close below it'} since"
+        parts.append(p0[0].upper() + p0[1:])
+    return _recent_extra(t, src, side, parts, short)
+
+
+def touch_parts(t, z, side):
+    """'Nov 20 high (143.73) stopped there' for daily bars that reached the zone and closed back away from it."""
+    tt = sorted(z.get('dtouch', []), key=lambda x: x[1])[-2:]
+    if not tt: return [], []
+    names = ' and '.join(f"{ds(d, 'Daily', t.year)} {'high' if side == 'R' else 'low'} ({short_money(p)})" for p, d in tt)
+    return [f"{names} stopped there"], [f"{ds(tt[-1][1], 'Daily', t.year)} {'high' if side == 'R' else 'low'}"]
+
+
+def _recent_extra(t, src, side, parts, short):
+    unit = 'day' if t.tf == 'Daily' else 'week'
+    for p, i, k in src:
+        if k.startswith('early_'):
+            what = k[6:]
+            D = t.d(i)
+            if what == 'sma20':
+                parts.insert(0, f"20-{unit} SMA ({short_money(p)}), reclaimed {D}" if side == 'S' else f"20-{unit} SMA ({short_money(p)}), lost {D}")
+                short.insert(0, f'20-{unit} SMA, {"reclaimed" if side == "S" else "lost"} {D}')
+            else:
+                parts.insert(0, f"{D[0].upper() + D[1:]} {what} ({short_money(p)}), the early trigger; price closed back {'above' if side == 'S' else 'below'} it")
+                short.insert(0, f'{D} {what}, early trigger')
+        if k == 'sma200':
+            parts.append(f'200-{unit} SMA ({short_money(p)})'); short.append(f'200-{unit} SMA')
+    return parts, short
+
+
+def old_levels(t, side):
+    """Older zones from swing points (5-bar fractals on daily, 3 on weekly) across the chart window."""
     df, c, a = t.df, t.c, t.atr
     pts = []
     for i in t.sh:
@@ -388,7 +694,9 @@ def describe(t, z, kind, extras):
     m = marks_for(t, z['lo'], z['hi'], z['price'])
     ups = [i for i, k in m if k == 'up']; dns = [i for i, k in m if k == 'down']
     src = sorted(z.get('src', []), key=lambda x: x[1])
-    parts = []; short = []
+    parts, short = recent_parts(t, src, kind)
+    tp, ts = touch_parts(t, z, kind); parts += tp; short += ts
+    extras = [e for e in extras if e[1] not in short]
     if src:
         highs = [s for s in src if s[2] == 'high']; lows = [s for s in src if s[2] == 'low']
         if highs:
@@ -413,6 +721,8 @@ def describe(t, z, kind, extras):
         parts = parts[:-1]; reason = '. '.join(parts) + '.'
     if len(dc.textwrap.wrap(reason, dc.REASON_WRAP)) > REASON_LINES:
         reason = dc.textwrap.shorten(reason, dc.REASON_WRAP*REASON_LINES - 8, placeholder='.')
+    while len('; '.join(short)) > dc.SHORT_MAX and len(short) > 1:   # drop whole items, never cut one mid-way
+        short = short[:-1] if not any(x.startswith(('capped', 'held')) for x in short[:-1]) or len(short) <= 2 else short[:1] + short[2:]
     sh = '; '.join(short)
     if len(sh) > dc.SHORT_MAX:
         sh = dc.textwrap.shorten(sh, dc.SHORT_MAX, placeholder='')
@@ -456,21 +766,22 @@ def build_levels(t, s):
     bull = s['bias'] == 'BULLISH'
     need = {'R': 3, 'S': 1} if bull else {'R': 1, 'S': 3}
     sma = {p: t.full[f's{p}'].iloc[-1] for p in (50, 200)}
-    anchor, akind = t.avwap_anchor(s['bias'])
-    av = dc.avwap(t.full, anchor).iloc[-1]
+    anchor, akind = t.avwap_anchor(s['bias']); r_anchor, r_kind = t.avwap_ref()
     unit = 'day' if t.tf == 'Daily' else 'week'
-    lines = [(sma[50], f'50-{unit} SMA'), (sma[200], f'200-{unit} SMA'), (av, f'AVWAP from the {ds(anchor, t.tf, t.year)} {akind}')]
+    lines = [(sma[50], f'50-{unit} SMA'), (sma[200], f'200-{unit} SMA'),
+             (t.av_value(anchor), f"AVWAP from the {ds(anchor, 'Daily', t.year)} {akind}"),
+             (t.av_value(r_anchor), f"AVWAP from the {ds(r_anchor, 'Daily', t.year)} {r_kind}")]
     levels = []; complete = True
     for side in ('R', 'S'):
-        zones = candidate_levels(t, side)
+        zones = candidate_levels(t, side, s)
         chosen = []
         for z in zones:
             if len(chosen) >= need[side]: break
-            if chosen and abs(z['price'] - chosen[-1]['price']) < 0.6*a: continue
+            if any(abs(z['price'] - x['price']) < min(0.6*a, 0.03*c) for x in chosen): continue
             extras = [(f'{nm} ({short_money(v)}) sits in this zone', nm) for v, nm in lines
                       if not np.isnan(v) and z['lo']*(1-0.002) <= v <= z['hi']*(1+0.002)]
             reason, sh, marks, ntouch = describe(t, z, side, extras)
-            if ntouch == 0: continue
+            if ntouch == 0 and not z.get('recent'): continue
             chosen.append(dict(kind=side, price=z['price'], lo=z['lo'], hi=z['hi'], reason=reason, short=sh, marks=marks))
         if len(chosen) < need[side]:
             complete = False
@@ -496,16 +807,32 @@ def make_spec(sym, t, s, asof_label, short_callout=False, ypad=None):
     levels, anchor, akind, _ = build_levels(t, s)
     df = t.df; c = t.c; n = len(df)
     stage = s['stage']
-    badge = f"{s['bias']} · {stage.upper()}"
+    show = STAGE_SHOW[stage]
+    early = s.get('early')
+    met_txt = None
+    if stage == 'forming' and early:
+        show = 'confirmation pending'
+        met_txt = f"Early trigger met at {money(early[0])}.  Confirmation: a {PER[t.tf]} close {'above' if bull else 'below'} {money(s['trigger'])}"
+    badge = f"{s['bias']} · {show.upper()}"
     unit = 'day' if t.tf == 'Daily' else 'week'
-    a_d = ds(anchor, t.tf, t.year)
+    a_d = ds(anchor, 'Daily', t.year)
+    r_anchor, r_kind = t.avwap_ref(); r_av = t.av_value(r_anchor)
+    av_ref = f"{ds(r_anchor, 'Daily', t.year)} {r_kind} AVWAP {money(r_av)} {'overhead' if r_av > c else 'below'}"
+    inval_txt = s['inval_txt']
+    p = s.get('prior')
+    if p and p['bias'] == s['bias'] and p.get('inval') is not None and (p['inval'] - s['inval']) * (1 if bull else -1) < 0 \
+            and (c - p['inval']) * (1 if bull else -1) > 0:
+        inval_txt += f"; the broader {'rebound' if bull else 'drop'} fails {'below' if bull else 'above'} {money(p['inval'])}"
     tgt = s.get('target')
     # A measured move is only used when it is a sane price: below zero (ASTS, Dec 3: "$-7.00") or far past
     # the chart's range it falls back to the next real level.
     if tgt is None or (bull and (tgt <= c or tgt > 2.5 * c)) or (not bull and (tgt >= c or tgt < 0.4 * c)):
         first = [l for l in levels if (l['kind'] == 'R') == bull]
         first.sort(key=lambda x: abs(x['price']-c))
-        tgt_txt = f"{money(first[0]['price'])} ({first[0]['id']}, the next {'resistance' if bull else 'support'})" if first else 'n/a'
+        # next tests: the levels past the trigger, nearest first (Dec 19: "Next tests 159.98, then 171.50")
+        b = 1 if bull else -1
+        past = [l for l in first if (l['price'] - s['trigger']*(1 + 0.002*b))*b > 0] or first
+        tgt_txt = ', then '.join(f"{money(l['price'])} ({l['id']})" for l in past[:2]) if past else 'n/a'
     else:
         tgt_txt = f'{money(tgt)} measured move'
     trig_txt = s.get('trig_txt') or (f"Triggered: {t.d(s['brk'])} close {money(df.close[s['brk']])} {'above' if bull else 'below'} {money(s['trigger'])}"
@@ -515,30 +842,57 @@ def make_spec(sym, t, s, asof_label, short_callout=False, ypad=None):
     vol20 = t.full.volume.iloc[-21:-1].mean()
     bi = int(df.volume.idxmax())
     bigbar = f"{t.d(bi)}: {df.volume[bi]/1e6:.1f}M, {df.volume[bi]/df.volume.rolling(20).mean().shift(1)[bi]:.1f}× avg" if bi >= 20 else f"{t.d(bi)}: {df.volume[bi]/1e6:.1f}M"
-    months = round(n/21) if t.tf == 'Daily' else round(n/52, 1)
-    vp_label = f'chart window ({months} mo)' if t.tf == 'Daily' else f'chart window ({months:g} yr)'
-    stage_txt = {'triggered': 'triggered', 'testing': 'testing the level now', 'forming': 'forming, not triggered yet'}[stage]
-    why = s['why'][0].upper() + s['why'][1:] + f" Stage: {stage_txt}. Fails on a {inval_short(s['inval_txt'])}."
-    while len(dc.textwrap.wrap(why, 62)) > dc.WHY_MAX_LINES - 3:
-        why = dc.textwrap.shorten(why, len(why) - 20, placeholder='.')
+    vp_d = t.daily is not None
+    vpn = min(VP_BARS[t.tf], len(t.daily)) if vp_d else min(VP_BARS[t.tf] // (5 if t.tf == 'Weekly' else 1), len(t.full))
+    yrs = round(vpn / (252 if vp_d or t.tf == 'Daily' else 52), 1)
+    vp_label = f"{yrs:g}Y ({vpn} {'sessions' if vp_d or t.tf == 'Daily' else 'weeks'})"
+    vp_desc = f"the last {yrs:g} years" if yrs != 1 else 'the last year'
+    stage_txt = {'triggered': 'triggered', 'testing': 'testing the level now',
+                 'forming': f"pending until a {PER[t.tf]} close {'above' if bull else 'below'} {money(s['trigger'])}"}[stage]
+    if met_txt:
+        stage_txt = None
+    head = s['why'][0].upper() + s['why'][1:]
+    tail = (f" Stage: {stage_txt}." if stage_txt else
+            f" {early[1][0].upper() + early[1][1:]} met at {money(early[0])}. Early trigger met. Confirmation still pending:"
+            f" a {PER[t.tf]} close {'above' if bull else 'below'} {money(s['trigger'])}.") + f" Fails on a {inval_short(s['inval_txt'])}." + (' ' + s['prior']['text'] if s.get('prior') else '')
+    why = head + tail
+    while len(dc.textwrap.wrap(why, 62)) > dc.WHY_MAX_LINES - 3 and len(head) > 40:   # trim the pattern's own detail, never the stage or the earlier pattern
+        h2 = re.sub(r', (?:(?!\. )[^,])+,', '', head, count=1)          # drop a side clause first (", dipping to 118.25,")
+        head = h2 if h2 != head else dc.textwrap.shorten(head, len(head) - 20, placeholder='.')
+        why = head + tail
     # callout: points at the bar that matters (break, second low/high, or the test), box placed by draw_chart
-    at_i = s['brk'] if s.get('brk') is not None else (s['ref'][1] if len(s['ref']) > 1 else n-1)
-    at_p = df.high[at_i] if (bull and s['kind'] in ('breakout', 'ma')) else (df.low[at_i] if bull else df.high[at_i])
+    at_i = s['brk'] if s.get('brk') is not None else (s['ref'][1] if len(s['ref']) > 1 else (s['evt'] if s.get('evt') is not None else n-1))
+    if s['kind'] == 'sweep':
+        at_i = s['sweep']
+    at_p = df.high[at_i] if (bull and s['kind'] in ('breakout', 'ma', 'ma20')) else (df.low[at_i] if bull else df.high[at_i])
     if s['kind'] == 'double':
         at_i = s['ref'][1]; at_p = df.low[at_i] if bull else df.high[at_i]
-    co_lines = [s['pattern'] + (f" ({stage} {t.d(s['brk'])})" if stage == 'triggered' else f' ({stage})')]
+    co_lines = [s['pattern'] + (f" ({show} {t.d(s['brk'])})" if stage == 'triggered' else f' ({show})')]
+    if met_txt:
+        co_lines += wrap_lines(f"Early trigger met at {short_money(early[0])}; confirmation still pending", 46)
     co_lines += wrap_lines('Why: ' + callout_why(t, s), 46)
     if not short_callout:
-        co_lines += wrap_lines(f"Trigger {short_money(s['trigger'])}; fails on a {inval_short(s['inval_txt'])}", 46)
+        co_lines += wrap_lines((f"Trigger {short_money(s['trigger'])}; fails" if stage != 'forming' else
+                                (f"Needs a {PER[t.tf]} close {'above' if bull else 'below'} {short_money(s['trigger'])}; fails" if not met_txt else 'Fails')) +
+                               f" on a {inval_short(s['inval_txt'])}", 46)
+    if s.get('prior'):
+        p = s['prior']
+        co_lines += wrap_lines(f"Earlier: {p['pattern'][0].lower() + p['pattern'][1:]}, {p['status'].split(':')[0].split(',')[0]}", 46)
     spec = {
-        'sym': sym, 'tf': t.tf, 'nbars': n, 'vp_bars': n, 'vp_label': vp_label,
+        'sym': sym, 'tf': t.tf, 'nbars': n, 'vp_bars': vpn, 'vp_label': vp_label, 'vp_desc': vp_desc, 'vp_daily': vp_d,
+        'met_txt': met_txt, 'av_ref': av_ref,
+        'early_line': {'price': round(float(early[0]), 2), 'label': 'Early trigger (met)'} if met_txt else None,
+        'secondary': getattr(t, '_secondary', []),
+        'name': NAMES.get(sym, [None, None])[0], 'exchange': NAMES.get(sym, [None, None])[1],
+        'target_lab': 'Next tests' if tgt is None or tgt_txt.endswith(')') else 'Target',
         'bias': s['bias'], 'badge': badge, 'pattern': s['pattern'],
         'trigger': round(float(s['trigger']), 2),
         'trig_from_date': df.datetime[min(s['ref'] or [max(0, at_i-10)])].strftime('%Y-%m-%d') if s['ref'] else df.datetime[max(0, at_i-10)].strftime('%Y-%m-%d'),
         'av_anchor': pd.Timestamp(anchor).strftime('%Y-%m-%d'),
         'av_label': f'AVWAP {a_d} {akind}', 'av_leg': f'AVWAP ({a_d} {akind})', 'av_desc': f'{a_d} {akind}',
         'gap_near': s['cfg']['gap_near'], 'retest': s['cfg']['retest'], 'htf_ok': s['cfg']['htf_ok'],
-        'why': why, 'trigger_txt': trig_txt, 'inval_txt': s['inval_txt'], 'target_txt': tgt_txt,
+        'event_age': s['cfg'].get('event_age'),
+        'why': why, 'trigger_txt': trig_txt, 'inval_txt': inval_txt, 'target_txt': tgt_txt,
         'bigbar': bigbar, 'vol_note': '',
         'callout': {'at': [df.datetime[at_i].strftime('%Y-%m-%d'), round(float(at_p), 2)], 'dx': 0, 'box': 'auto',
                     'conn': 'arc3,rad=0', 'lines': co_lines},
@@ -565,6 +919,13 @@ def callout_why(t, s):
     if k == 'ma':
         lab = '200-day SMA' if t.tf == 'Daily' else '200-week SMA'
         return f"{t.d(s['brk'])} closed {'back above' if bull else 'below'} the {lab}; {s['cnt']} of the prior 20 {unit}s closed {'under' if bull else 'over'} it."
+    if k == 'ma20':
+        lab = '20-day SMA' if t.tf == 'Daily' else '20-week SMA'
+        return f"{t.d(s['evt'] if s.get('evt') is not None else s['brk'])} closed {'back above' if bull else 'below'} the {lab}; {s['cnt']} of the prior 10 {unit}s closed {'under' if bull else 'over'} it."
+    if k == 'sweep':
+        j = s['sweep']
+        return (f"{t.d(j)} {'dipped under' if bull else 'ran over'} the {t.d(s['ref'][0])} {'low' if bull else 'high'} "
+                f"({short_money(df.low[s['ref'][0]] if bull else df.high[s['ref'][0]])}) and closed back {'above' if bull else 'below'} it.")
     return f"{t.d(s['brk'])} tested {'support' if bull else 'resistance'} at {short_money(s['trigger'])} ({len(s['ref'])} earlier swings) and closed {'up' if bull else 'down'}."
 
 
@@ -612,7 +973,7 @@ def build(a):
         for tf, full in (('Daily', d600), ('Weekly', wk)):
             if tf == 'Weekly' and len(full) < 160:
                 continue
-            t = TF(full.copy(), wk, tf)
+            t = TF(full.copy(), wk, tf, daily=d600)
             s = t.best()
             if s:
                 entry[tf] = {k: s[k] for k in ('bias', 'stage', 'pattern', 'score', 'passed')} | {'trigger': round(float(s['trigger']), 2)}
@@ -646,7 +1007,7 @@ def build(a):
         if not complete:
             for nb in (int(NB[tf]*1.5), NB[tf]*2, len(t.full)):
                 if nb > len(t.full): nb = len(t.full)
-                t2 = TF(t.full.copy(), t.wk, tf, nb)
+                t2 = TF(t.full.copy(), t.wk, tf, nb, daily=t.daily)
                 s2 = t2.best(s['pattern'], s['bias'])
                 if not s2: continue
                 t, s = t2, s2
@@ -664,7 +1025,7 @@ def build(a):
         if tf == 'Daily':
             cmd += ['--weekly-data', os.path.join(a.work, 'data', f'{sym}_1week.csv')]
         else:
-            cmd += ['--asof', wk_last.isoformat()]
+            cmd += ['--asof', wk_last.isoformat(), '--daily-data', os.path.join(a.work, 'data', f'{sym}_1day.csv')]
         # callout placement: full callout first, then a shorter one, then more headroom above/below the candles
         for short, ypad in ((False, None), (True, None), (True, 0.15), (True, 0.25)):
             spec = make_spec(sym, t, s, wk_last.strftime('%A, %B %-d, %Y') if wk_last else label, short, ypad)

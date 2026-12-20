@@ -61,3 +61,28 @@ window is widened; projections are used only as a last resort.
 `top10.py`: 0 ok, 2 fewer than ten charts could be drawn.
 `publish_top10.py`: 0 live and verified, 1 failed before push (nothing changed),
 2 push failed (nothing changed), 3 pushed but not yet visible after waiting.
+
+## Dec 19 2026 rules (Kaushik: "Yes, make those changes", "I want to make the best charts")
+- Levels: recent first. Within the last 63 daily / 26 weekly bars: highs (lows) not taken out since, bounce
+  closing highs (drop closing lows) no later bar has closed beyond, this bar's own high (low), the 200 SMA, and
+  the lead setup's own trigger close. Older swing zones fill in only after those. Levels sit at least
+  min(0.6 ATR, 3% of price) apart. Watchlist: exactly 2 above and 2 below; Top 10 keeps 3+1.
+- Stage: a sweep or a 20-period SMA reclaim (loss) is PENDING until a close clears the closing high (low) of the
+  last bounce before it (`confirm_level`), e.g. NVDA weekly needs a weekly close above $150.49. The chart says
+  "pending" (the code still stores `forming`).
+- Volume profile and POC: last 2 years (`VP_BARS`). AVWAP: from the latest major pivot (52-week high or low,
+  whichever came last, at least 5 bars old), e.g. NVDA from the Oct 2026 high.
+- Company names: `names.json` (Massive reference tickers, cleaned by hand). Add a symbol there when the scan list grows.
+
+### Dec 19 2026, second pass (his notes on ChatGPT's revised NVDA charts)
+- Badge "CONFIRMATION PENDING" when the early trigger is met but the real one isn't; the line under the pills says
+  what already happened ("20-day reclaim met at $139.39. Confirms on a daily close above $150.57.").
+- Levels: the nearest meaningful zone first (older swing zones too, e.g. $143.44), then the zone that decides the
+  setup (trigger on the setup's side, fail level on the other), then recent, then older. Recent 2-bar swings and the
+  early trigger are candidates; recent and older zones at the same price merge (max 3% wide). Ranges are shown
+  when a zone's pivots spread 0.25% or more. Fail levels: the setup's own, plus the broader one from the earlier
+  setup ("the broader rebound fails below $118.25").
+- One plotted AVWAP (Wiseman one-line rule), anchored at the latest 52-week pivot on DAILY bars, the same on both
+  charts (NVDA: Dec 16 low, $132.88). The other pivot's AVWAP is quoted in LEVELS ("Oct 6 high AVWAP $161.84 overhead").
+- Weekly charts take --daily-data: their AVWAP and volume profile come from daily bars (last 504 sessions, 60 bins),
+  so both NVDA charts show POC $179.36. Watchlist daily window: 469 bars.

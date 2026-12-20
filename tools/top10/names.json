@@ -1,0 +1,838 @@
+{
+"AAPL": [
+"Apple Inc.",
+"NASDAQ"
+],
+"ABBV": [
+"AbbVie Inc.",
+"NYSE"
+],
+"ABNB": [
+"Airbnb, Inc.",
+"NASDAQ"
+],
+"ABT": [
+"Abbott Laboratories",
+"NYSE"
+],
+"ADBE": [
+"Adobe Inc.",
+"NASDAQ"
+],
+"AFRM": [
+"Affirm Holdings, Inc.",
+"NASDAQ"
+],
+"ALAB": [
+"Astera Labs, Inc.",
+"NASDAQ"
+],
+"AMAT": [
+"Applied Materials Inc.",
+"NASDAQ"
+],
+"AMD": [
+"Advanced Micro Devices Inc.",
+"NASDAQ"
+],
+"AMGN": [
+"Amgen Inc.",
+"NASDAQ"
+],
+"AMT": [
+"American Tower Corporation",
+"NYSE"
+],
+"AMZN": [
+"Amazon.com Inc.",
+"NASDAQ"
+],
+"ANET": [
+"Arista Networks",
+"NYSE"
+],
+"ANT": [
+"Anthropic, PBC",
+"NASDAQ"
+],
+"APP": [
+"AppLovin Corporation",
+"NASDAQ"
+],
+"ARM": [
+"Arm Holdings plc ADR",
+"NASDAQ"
+],
+"ASML": [
+"ASML Holding N.V.",
+"NASDAQ"
+],
+"ASTS": [
+"AST SpaceMobile, Inc.",
+"NASDAQ"
+],
+"AVAV": [
+"AeroVironment, Inc.",
+"NASDAQ"
+],
+"AVGO": [
+"Broadcom Inc.",
+"NASDAQ"
+],
+"AXON": [
+"Axon Enterprise, Inc.",
+"NASDAQ"
+],
+"AXP": [
+"American Express Company",
+"NYSE"
+],
+"BA": [
+"The Boeing Company",
+"NYSE"
+],
+"BABA": [
+"Alibaba Group Holding ADR",
+"NYSE"
+],
+"BAC": [
+"Bank of America Corporation",
+"NYSE"
+],
+"BBY": [
+"Best Buy Co., Inc.",
+"NYSE"
+],
+"BE": [
+"Bloom Energy Corporation",
+"NYSE"
+],
+"BKNG": [
+"Booking Holdings Inc.",
+"NASDAQ"
+],
+"BLK": [
+"BlackRock, Inc.",
+"NYSE"
+],
+"BRK.B": [
+"Berkshire Hathaway Inc. Class B",
+"NYSE"
+],
+"BSX": [
+"Boston Scientific Corp.",
+"NYSE"
+],
+"BX": [
+"Blackstone Inc.",
+"NYSE"
+],
+"C": [
+"Citigroup Inc.",
+"NYSE"
+],
+"CAT": [
+"Caterpillar Inc.",
+"NYSE"
+],
+"CAVA": [
+"CAVA Group, Inc.",
+"NYSE"
+],
+"CB": [
+"Chubb Limited",
+"NYSE"
+],
+"CBRS": [
+"Cerebras Systems Inc.",
+"NASDAQ"
+],
+"CDNS": [
+"Cadence Design Systems",
+"NASDAQ"
+],
+"CEG": [
+"Constellation Energy Corporation",
+"NASDAQ"
+],
+"CELH": [
+"Celsius Holdings, Inc.",
+"NASDAQ"
+],
+"CHYM": [
+"Chime Financial, Inc.",
+"NASDAQ"
+],
+"CMCSA": [
+"Comcast Corporation",
+"NASDAQ"
+],
+"CME": [
+"CME Group Inc.",
+"NASDAQ"
+],
+"CMG": [
+"Chipotle Mexican Grill, Inc.",
+"NYSE"
+],
+"COF": [
+"Capital One Financial",
+"NYSE"
+],
+"COHR": [
+"Coherent Corp.",
+"NYSE"
+],
+"COP": [
+"ConocoPhillips",
+"NYSE"
+],
+"COST": [
+"Costco Wholesale Corp.",
+"NASDAQ"
+],
+"CPNG": [
+"Coupang, Inc.",
+"NYSE"
+],
+"CRCL": [
+"Circle Internet Group, Inc.",
+"NYSE"
+],
+"CRDO": [
+"Credo Technology Group Holding Ltd",
+"NASDAQ"
+],
+"CRM": [
+"Salesforce, Inc.",
+"NYSE"
+],
+"CRWD": [
+"CrowdStrike Holdings, Inc.",
+"NASDAQ"
+],
+"CRWV": [
+"CoreWeave, Inc.",
+"NASDAQ"
+],
+"CSCO": [
+"Cisco Systems, Inc.",
+"NASDAQ"
+],
+"CVNA": [
+"Carvana Co.",
+"NYSE"
+],
+"CVX": [
+"Chevron Corporation",
+"NYSE"
+],
+"DASH": [
+"DoorDash, Inc.",
+"NASDAQ"
+],
+"DDOG": [
+"Datadog, Inc.",
+"NASDAQ"
+],
+"DE": [
+"Deere & Company",
+"NYSE"
+],
+"DELL": [
+"Dell Technologies Inc.",
+"NYSE"
+],
+"DG": [
+"Dollar General Corp.",
+"NYSE"
+],
+"DIS": [
+"The Walt Disney Company",
+"NYSE"
+],
+"DOCN": [
+"DigitalOcean Holdings, Inc.",
+"NYSE"
+],
+"DUK": [
+"Duke Energy Corporation",
+"NYSE"
+],
+"DUOL": [
+"Duolingo, Inc.",
+"NASDAQ"
+],
+"ELF": [
+"e.l.f. Beauty, Inc.",
+"NYSE"
+],
+"ENPH": [
+"Enphase Energy, Inc.",
+"NASDAQ"
+],
+"EOG": [
+"EOG Resources, Inc.",
+"NYSE"
+],
+"EQIX": [
+"Equinix, Inc.",
+"NASDAQ"
+],
+"EROC": [
+"ERock, Inc.",
+"NYSE"
+],
+"ESTC": [
+"Elastic N.V.",
+"NYSE"
+],
+"ETN": [
+"Eaton Corporation plc",
+"NYSE"
+],
+"FCX": [
+"Freeport-McMoRan Inc.",
+"NYSE"
+],
+"FICO": [
+"Fair Isaac Corporation",
+"NYSE"
+],
+"FIG": [
+"Figma, Inc.",
+"NYSE"
+],
+"FIGR": [
+"Figure Technology Solutions, Inc.",
+"NASDAQ"
+],
+"FROG": [
+"JFrog Ltd.",
+"NASDAQ"
+],
+"FSLR": [
+"First Solar, Inc.",
+"NASDAQ"
+],
+"FSLY": [
+"Fastly, Inc.",
+"NASDAQ"
+],
+"GE": [
+"GE Aerospace",
+"NYSE"
+],
+"GEV": [
+"GE Vernova Inc.",
+"NYSE"
+],
+"GILD": [
+"Gilead Sciences Inc.",
+"NASDAQ"
+],
+"GLXY": [
+"Galaxy Digital Inc.",
+"NASDAQ"
+],
+"GOOGL": [
+"Alphabet Inc. Class A",
+"NASDAQ"
+],
+"GRAB": [
+"Grab Holdings Limited",
+"NASDAQ"
+],
+"GS": [
+"The Goldman Sachs Group Inc.",
+"NYSE"
+],
+"GTLB": [
+"GitLab Inc.",
+"NASDAQ"
+],
+"HD": [
+"The Home Depot, Inc.",
+"NYSE"
+],
+"HON": [
+"Honeywell International Inc.",
+"NASDAQ"
+],
+"HOOD": [
+"Robinhood Markets, Inc.",
+"NASDAQ"
+],
+"HUBS": [
+"HubSpot, Inc.",
+"NYSE"
+],
+"IBM": [
+"International Business Machines",
+"NYSE"
+],
+"INTC": [
+"Intel Corporation",
+"NASDAQ"
+],
+"INTU": [
+"Intuit Inc.",
+"NASDAQ"
+],
+"IOT": [
+"Samsara Inc.",
+"NYSE"
+],
+"IREN": [
+"IREN Limited",
+"NASDAQ"
+],
+"ISRG": [
+"Intuitive Surgical Inc.",
+"NASDAQ"
+],
+"IWM": [
+"iShares Russell 2000 ETF",
+"NYSE Arca"
+],
+"JNJ": [
+"Johnson & Johnson",
+"NYSE"
+],
+"JPM": [
+"JPMorgan Chase & Co.",
+"NYSE"
+],
+"KLAC": [
+"KLA Corporation",
+"NASDAQ"
+],
+"KLAR": [
+"Klarna Group plc",
+"NYSE"
+],
+"KO": [
+"The Coca-Cola Company",
+"NYSE"
+],
+"KVYO": [
+"Klaviyo, Inc.",
+"NYSE"
+],
+"LIN": [
+"Linde plc",
+"NASDAQ"
+],
+"LITE": [
+"Lumentum Holdings Inc.",
+"NASDAQ"
+],
+"LLY": [
+"Eli Lilly and Company",
+"NYSE"
+],
+"LMND": [
+"Lemonade, Inc.",
+"NYSE"
+],
+"LMT": [
+"Lockheed Martin Corp.",
+"NYSE"
+],
+"LOW": [
+"Lowe's Companies Inc.",
+"NYSE"
+],
+"LRCX": [
+"Lam Research Corp.",
+"NASDAQ"
+],
+"LULU": [
+"lululemon athletica inc.",
+"NASDAQ"
+],
+"MA": [
+"Mastercard Incorporated",
+"NYSE"
+],
+"MCD": [
+"McDonald's Corporation",
+"NYSE"
+],
+"MDB": [
+"MongoDB, Inc.",
+"NASDAQ"
+],
+"MELI": [
+"MercadoLibre, Inc.",
+"NASDAQ"
+],
+"META": [
+"Meta Platforms Inc. Class A",
+"NASDAQ"
+],
+"MNDY": [
+"monday.com Ltd.",
+"NASDAQ"
+],
+"MRK": [
+"Merck & Co., Inc.",
+"NYSE"
+],
+"MRVL": [
+"Marvell Technology Inc.",
+"NASDAQ"
+],
+"MS": [
+"Morgan Stanley",
+"NYSE"
+],
+"MSFT": [
+"Microsoft Corporation",
+"NASDAQ"
+],
+"MU": [
+"Micron Technology Inc.",
+"NASDAQ"
+],
+"NBIS": [
+"Nebius Group N.V.",
+"NASDAQ"
+],
+"NEE": [
+"NextEra Energy, Inc.",
+"NYSE"
+],
+"NEM": [
+"Newmont Corporation",
+"NYSE"
+],
+"NET": [
+"Cloudflare, Inc.",
+"NYSE"
+],
+"NFLX": [
+"Netflix Inc.",
+"NASDAQ"
+],
+"NKE": [
+"Nike, Inc.",
+"NYSE"
+],
+"NOW": [
+"ServiceNow, Inc.",
+"NYSE"
+],
+"NTNX": [
+"Nutanix, Inc.",
+"NASDAQ"
+],
+"NTSK": [
+"Netskope, Inc.",
+"NASDAQ"
+],
+"NU": [
+"Nu Holdings Ltd.",
+"NYSE"
+],
+"NVDA": [
+"NVIDIA Corporation",
+"NASDAQ"
+],
+"NVO": [
+"Novo Nordisk A/S ADR",
+"NYSE"
+],
+"OKLO": [
+"Oklo Inc.",
+"NYSE"
+],
+"OKTA": [
+"Okta, Inc.",
+"NASDAQ"
+],
+"ONON": [
+"On Holding AG",
+"NYSE"
+],
+"ORCL": [
+"Oracle Corporation",
+"NYSE"
+],
+"PANW": [
+"Palo Alto Networks, Inc.",
+"NASDAQ"
+],
+"PATH": [
+"UiPath, Inc.",
+"NYSE"
+],
+"PDD": [
+"PDD Holdings Inc. ADR",
+"NASDAQ"
+],
+"PEP": [
+"PepsiCo, Inc.",
+"NASDAQ"
+],
+"PG": [
+"The Procter & Gamble Company",
+"NYSE"
+],
+"PGR": [
+"The Progressive Corporation",
+"NYSE"
+],
+"PH": [
+"Parker-Hannifin Corporation",
+"NYSE"
+],
+"PLD": [
+"Prologis, Inc.",
+"NYSE"
+],
+"PLTR": [
+"Palantir Technologies Inc.",
+"NASDAQ"
+],
+"PM": [
+"Philip Morris International Inc.",
+"NYSE"
+],
+"PYPL": [
+"PayPal Holdings, Inc.",
+"NASDAQ"
+],
+"QCOM": [
+"Qualcomm Inc.",
+"NASDAQ"
+],
+"QQQ": [
+"Invesco QQQ Trust, Series 1",
+"NASDAQ"
+],
+"RBLX": [
+"Roblox Corporation",
+"NYSE"
+],
+"RBRK": [
+"Rubrik, Inc.",
+"NYSE"
+],
+"RDDT": [
+"Reddit, Inc.",
+"NYSE"
+],
+"RKLB": [
+"Rocket Lab Corporation",
+"NASDAQ"
+],
+"RTX": [
+"RTX Corporation",
+"NYSE"
+],
+"S": [
+"SentinelOne, Inc.",
+"NYSE"
+],
+"SBUX": [
+"Starbucks Corporation",
+"NASDAQ"
+],
+"SCHW": [
+"The Charles Schwab Corporation",
+"NYSE"
+],
+"SE": [
+"Sea Limited ADR",
+"NYSE"
+],
+"SEZL": [
+"Sezzle Inc.",
+"NASDAQ"
+],
+"SHOP": [
+"Shopify Inc.",
+"NASDAQ"
+],
+"SHW": [
+"The Sherwin-Williams Company",
+"NYSE"
+],
+"SKHY": [
+"SK hynix Inc. ADR",
+"NASDAQ"
+],
+"SLB": [
+"SLB Limited",
+"NYSE"
+],
+"SMCI": [
+"Super Micro Computer, Inc.",
+"NASDAQ"
+],
+"SMH": [
+"VanEck Semiconductor ETF",
+"NASDAQ"
+],
+"SMTC": [
+"Semtech Corporation",
+"NASDAQ"
+],
+"SNDK": [
+"Sandisk Corporation",
+"NASDAQ"
+],
+"SNOW": [
+"Snowflake Inc.",
+"NYSE"
+],
+"SO": [
+"The Southern Company",
+"NYSE"
+],
+"SOFI": [
+"SoFi Technologies, Inc.",
+"NASDAQ"
+],
+"SPCX": [
+"Space Exploration Technologies Corp.",
+"NASDAQ"
+],
+"SPGI": [
+"S&P Global Inc.",
+"NYSE"
+],
+"SPOT": [
+"Spotify Technology S.A.",
+"NYSE"
+],
+"SPY": [
+"State Street SPDR S&P 500 ETF Trust",
+"NYSE Arca"
+],
+"SYK": [
+"Stryker Corporation",
+"NYSE"
+],
+"SYM": [
+"Symbotic Inc.",
+"NASDAQ"
+],
+"TEAM": [
+"Atlassian Corporation",
+"NASDAQ"
+],
+"TGT": [
+"Target Corporation",
+"NYSE"
+],
+"TJX": [
+"The TJX Companies, Inc.",
+"NYSE"
+],
+"TMO": [
+"Thermo Fisher Scientific Inc.",
+"NYSE"
+],
+"TMUS": [
+"T-Mobile US, Inc.",
+"NASDAQ"
+],
+"TOST": [
+"Toast, Inc.",
+"NYSE"
+],
+"TSLA": [
+"Tesla, Inc.",
+"NASDAQ"
+],
+"TSM": [
+"Taiwan Semiconductor Manufacturing ADR",
+"NYSE"
+],
+"TTAN": [
+"ServiceTitan, Inc.",
+"NASDAQ"
+],
+"TTD": [
+"The Trade Desk, Inc.",
+"NASDAQ"
+],
+"TWLO": [
+"Twilio Inc.",
+"NYSE"
+],
+"TXN": [
+"Texas Instruments Incorporated",
+"NASDAQ"
+],
+"U": [
+"Unity Software Inc.",
+"NYSE"
+],
+"UBER": [
+"Uber Technologies, Inc.",
+"NYSE"
+],
+"UNH": [
+"UnitedHealth Group Incorporated",
+"NYSE"
+],
+"UNP": [
+"Union Pacific Corp.",
+"NYSE"
+],
+"V": [
+"Visa Inc.",
+"NYSE"
+],
+"VICR": [
+"Vicor Corporation",
+"NASDAQ"
+],
+"VRT": [
+"Vertiv Holdings Co",
+"NYSE"
+],
+"VRTX": [
+"Vertex Pharmaceuticals Inc.",
+"NASDAQ"
+],
+"VST": [
+"Vistra Corp.",
+"NYSE"
+],
+"WDAY": [
+"Workday, Inc.",
+"NASDAQ"
+],
+"WELL": [
+"Welltower Inc.",
+"NYSE"
+],
+"WFC": [
+"Wells Fargo & Co.",
+"NYSE"
+],
+"WMT": [
+"Walmart Inc.",
+"NASDAQ"
+],
+"XOM": [
+"ExxonMobil Holdings Corporation",
+"NYSE"
+],
+"XYZ": [
+"Block, Inc.",
+"NYSE"
+],
+"ZG": [
+"Zillow Group Inc. Class A",
+"NASDAQ"
+],
+"ZS": [
+"Zscaler, Inc.",
+"NASDAQ"
+]
+}
