@@ -244,7 +244,7 @@ class TF:
         if len(m) < 14 or np.isnan(s10.iloc[-1]): return False
         return np.sign(m.iloc[-1]-s10.iloc[-1]) == b and np.sign(s10.iloc[-1]-s10.iloc[-3]) == b
 
-    def score(self, bias, trigger):
+    def score(self, bias, trigger, event_i=None):
         anchor, _ = self.avwap_anchor(bias)
         av = self.av_value(anchor)
         if self._vp is None:
@@ -254,6 +254,7 @@ class TF:
         sma = {p: self.full[f's{p}'].iloc[-1] for p in (20, 50, 200) if not np.isnan(self.full[f's{p}'].iloc[-1])}
         b = 1 if bias == 'BULLISH' else -1
         cfg = {'bias': bias, 'trigger': trigger, 'tf': self.tf, 'nbars': self.nb,
+               'event_age': None if event_i is None else len(self.df) - 1 - int(event_i),
                'gap_near': self.gap_near(trigger), 'retest': self.retest(trigger, b), 'htf_ok': bool(self.htf(b))}
         res = dc.score(self.full.copy(), self.wk, cfg, sma, av, bins, v)
         return sum(p for _, p in res), [n for n, p in res if p], cfg
@@ -465,7 +466,7 @@ class TF:
         pattern is kept underneath with where it stands now (s['prior'])."""
         all_s = self.setups()
         for s in all_s:
-            n16, passed, cfg = self.score(s['bias'], s['trigger'])
+            n16, passed, cfg = self.score(s['bias'], s['trigger'], self.event(s))
             s.update(score=int(n16), passed=passed, cfg=cfg)
         pick = [s for s in all_s if not pattern or (s['pattern'] == pattern and s['bias'] == bias)]
         if not pick: return None
@@ -890,6 +891,7 @@ def make_spec(sym, t, s, asof_label, short_callout=False, ypad=None):
         'av_anchor': pd.Timestamp(anchor).strftime('%Y-%m-%d'),
         'av_label': f'AVWAP {a_d} {akind}', 'av_leg': f'AVWAP ({a_d} {akind})', 'av_desc': f'{a_d} {akind}',
         'gap_near': s['cfg']['gap_near'], 'retest': s['cfg']['retest'], 'htf_ok': s['cfg']['htf_ok'],
+        'event_age': s['cfg'].get('event_age'),
         'why': why, 'trigger_txt': trig_txt, 'inval_txt': inval_txt, 'target_txt': tgt_txt,
         'bigbar': bigbar, 'vol_note': '',
         'callout': {'at': [df.datetime[at_i].strftime('%Y-%m-%d'), round(float(at_p), 2)], 'dx': 0, 'box': 'auto',

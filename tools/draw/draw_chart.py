@@ -167,12 +167,17 @@ def score(df, wk, cfg, sma, av_last, bins, v):
     last5 = df.tail(5); dirv = last5.volume[(last5.close > last5.open) == (b > 0)].sum(); oppv = last5.volume[(last5.close > last5.open) != (b > 0)].sum()
     res.append(('volume with the move', dirv > oppv))
     r = rsi(df.close); res.append(('RSI momentum agrees', np.sign(r.iloc[-1]-r.iloc[-4]) == b))
-    res.append(('follow-through 1-3 bars', np.sign(c-df.close.iloc[-4]) == b))
+    # Dec 19 rule: no follow-through credit on the bar that made the setup; it needs a later session closing past
+    # that bar's close (event_age = sessions since the setup's bar; None = old specs, old test)
+    age = cfg.get('event_age')
+    if age is None: ft = np.sign(c-df.close.iloc[-4]) == b
+    else: ft = 1 <= age <= 3 and np.sign(c - df.close.iloc[-1-age]) == b
+    res.append(('follow-through 1-3 bars', bool(ft)))
     res.append(('retest of broken level', cfg.get('retest', False)))
     a = atr(df).iloc[-1]; res.append(('ATR breakout buffer', (c-L)*b >= 0.25*a))
     res.append(('higher-timeframe trend', cfg['htf_ok']))
     obv = (np.sign(df.close.diff()).fillna(0)*df.volume).cumsum(); res.append(('OBV agrees', np.sign(obv.iloc[-1]-obv.iloc[-11]) == b))
-    res.append(('ROC(10) agrees', np.sign(c/df.close.iloc[-11]-1) == b))
+    res.append(('ROC(12) agrees', np.sign(c/df.close.iloc[-13]-1) == b))   # same window as the FLOWS panel
     return res
 
 
