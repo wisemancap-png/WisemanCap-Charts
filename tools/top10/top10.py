@@ -1081,7 +1081,10 @@ def entry_for(rank, sym, tf, t, s, spec, png, wk_last):
             'pattern': s['pattern'], 'score': s['score'], 'close': round(c, 2),
             'trigger': spec['trigger_txt'], 'invalidation': spec['inval_txt'], 'target': spec['target_txt'],
             'why': s['why'], 'passed': s['passed'],
-            'levels': [{'id': l['id'], 'price': l['price'], 'pct': round((l['price']/c-1)*100, 1), 'reason': l['reason']} for l in spec['levels']],
+            # the site's list under each chart keeps the Dec 3 four (Bullish R1-R3 + S1, Bearish S1-S3 + R1; its
+            # worker accepts exactly four); the chart itself shows two or more each side and the secondary row
+            'levels': [{'id': l['id'], 'price': l['price'], 'pct': round((l['price']/c-1)*100, 1), 'reason': l['reason']}
+                       for l in spec['levels'] if l['id'] in (('R1', 'R2', 'R3', 'S1') if s['bias'] == 'BULLISH' else ('R1', 'S1', 'S2', 'S3'))],
             'asof_note': asof_txt, 'png': os.path.basename(png)}
 
 
