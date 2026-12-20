@@ -32,7 +32,7 @@ plt.rcParams['text.parse_math'] = False
 REASON_WRAP, REASON_MAX_LINES = 84, 4
 SHORT_MAX, WHY_MAX_LINES, MAX_LEVELS = 72, 8, 8
 ARROW_NEAR = 3   # bars either side of the target the arrow may cross; --strict-arrow makes it 0 (watchlist)
-ZONE_TOL = 0.001            # 0.1% rounding allowance when checking that a bar reached a zone
+ZONE_TOL = 0.0              # Dec 20 (audit): a bar must really reach the zone; no rounding allowance
 
 
 # ---------------------------------------------------------------- data
@@ -53,8 +53,9 @@ def load_bars(path):
     df = df[['datetime', 'open', 'high', 'low', 'close', 'volume'] + (['vwap'] if 'vwap' in df.columns else [])].copy()
     df['datetime'] = pd.to_datetime(df['datetime'])
     if 'vwap' in df.columns: df['vwap'] = pd.to_numeric(df['vwap'], errors='coerce')
-    for c in ['open', 'high', 'low', 'close']:
-        df[c] = df[c].astype(float)
+    from decimal import Decimal, ROUND_HALF_UP
+    for c in ['open', 'high', 'low', 'close']:   # Dec 20 (audit): whole cents, half up, so every printed price agrees
+        df[c] = df[c].map(lambda v: float(Decimal(str(v)).quantize(Decimal('0.01'), ROUND_HALF_UP)))
     df['volume'] = df['volume'].astype(float).astype('int64')
     return df.sort_values('datetime').drop_duplicates('datetime').reset_index(drop=True)
 
@@ -195,8 +196,9 @@ def touch_ok(df, i, l, kind):
     r = df.iloc[i]; n = df.iloc[i+1] if i+1 < len(df) else None
     lo, hi, p = l['lo'], l['hi'], l['price']
     if kind == 'up':
-        return _in_zone(r.low, lo, hi) and (r.close >= p or (r.close >= lo and n is not None and n.close > p and n.low >= lo*(1-ZONE_TOL)))
-    return _in_zone(r.high, lo, hi) and (r.close <= p or (r.close <= hi and n is not None and n.close < p and n.high <= hi*(1+ZONE_TOL)))
+        # Dec 20 (audit): the gap-reversal case needs a real gap, the next bar opening above the touch bar's high
+        return _in_zone(r.low, lo, hi) and (r.close > p or (r.close >= lo and n is not None and n.open > r.high and n.close > p and n.low >= lo*(1-ZONE_TOL)))
+    return _in_zone(r.high, lo, hi) and (r.close < p or (r.close <= hi and n is not None and n.open < r.low and n.close < p and n.high <= hi*(1+ZONE_TOL)))
 
 
 def check_spec(cfg, df, errors, warnings):
@@ -278,21 +280,34 @@ def box_problems(bx0, bx1, by0, by1, df, lv, cfg, ti, n, y0, y1):
     return sorted(set(probs))
 
 
-def arrow_hits(bx0, bx1, by0, by1, tx, ty, df, n):
-    """Candles the callout's straight arrow (box centre -> target) would cross, outside the box and away from the target bar."""
-    cx, cy = (bx0+bx1)/2, (by0+by1)/2; hits = []
-    for t in np.linspace(0, 1, 200):
-        px, py = cx+(tx-cx)*t, cy+(ty-cy)*t
-        if bx0 <= px <= bx1 and by0 <= py <= by1: continue
-        i = int(round(px))
-        if abs(i-tx) <= ARROW_NEAR or not 0 <= i < n: continue
-        if df.low[i] <= py <= df.high[i]: hits.append(str(df.datetime[i].date()))
-    return sorted(set(hits))
+def arrow_hits(bx0, bx1, by0, by1, tx, ty, df, n, start=None):
+    """Candles the callout's straight arrow would cross, outside the box and away from the target bar. The arrow is
+    drawn from the text anchor (start), not the box centre (Dec 20 audit: CRWD daily), so that is where the line begins."""
+    cx, cy = (bx0+bx1)/2, (by0+by1)/2   # matplotlib starts the arrow at the text box centre (relpos 0.5, 0.5)
+    t = np.linspace(0, 1, max(200, int(6*abs(tx-cx)) + 50))   # Dec 20: fine enough to catch every bar the arrow crosses
+    px, py = cx+(tx-cx)*t, cy+(ty-cy)*t
+    # Dec 20 (audit): test the bar on each side as well, so an arrow passing just beside a candle body counts
+    # Dec 20 (audit: CRWD daily, 2 px from a body): also test the next bar on each side, so a line passing just
+    # beside a candle counts as touching it
+    px = np.concatenate([px, px, px]); py = np.concatenate([py, py, py])
+    m_ = len(t); i = np.rint(px).astype(int); i[m_:2*m_] -= 1; i[2*m_:] += 1
+    beside = np.abs(px - i) <= 0.7
+    # Dec 20 (audit): on the target bar itself only the tip may sit inside the candle; a steep arrow running down
+    # through that candle to reach the trigger line counts as covering it
+    rng = float(df.high.max() - df.low.min()) or 1.0
+    near_tip = ((np.abs(i-tx) <= ARROW_NEAR) & (ARROW_NEAR > 0)) | ((np.rint(tx) == i) & (np.abs(py-ty) <= 0.012*rng))
+    keep = ~((bx0 <= px) & (px <= bx1) & (by0 <= py) & (py <= by1)) & ~near_tip & beside & (i >= 0) & (i < n)
+    i, py = i[keep], py[keep]
+    if not len(i): return []
+    lo, hi = df.low.to_numpy()[i], df.high.to_numpy()[i]
+    pad = 0.004*rng                      # Dec 20 (audit): keep clear of wick tips too, not just the candle range
+    hit = i[(lo - pad <= py) & (py <= hi + pad)]
+    return sorted({str(df.datetime.iloc[j].date()) for j in np.unique(hit)})
 
 
 # ---------------------------------------------------------------- drawing
 def render(cfg, full, wk, path, asof, errors, daily=None):
-    for p in (20, 50, 200): full[f's{p}'] = full.close.rolling(p).mean()
+    for p in (20, 50, 200): full[f's{p}'] = full.close.rolling(p).mean().round(6) + 1e-9   # Dec 20: x.xx5 prints half-up
     full['av'] = avwap_on(full, daily, cfg['av_anchor'])
     # Dec 20 (audit): the AVWAP uses each session's real VWAP; any session without one falls back to (H+L+C)/3 and
     # the chart says so ("est.")
@@ -493,7 +508,7 @@ def render(cfg, full, wk, path, asof, errors, daily=None):
     if (r_a < 50) == bull: against.append(f"RSI {r_a:.0f}")
     if (c/full.close.iloc[-13] - 1 < 0) == bull: against.append(f"12-bar ROC {(c/full.close.iloc[-13]-1)*100:+.1f}%")
     cfg_why = cfg['why'] + ('\nAgainst it: ' + ', '.join(against[:4]) + '.' if against else '')
-    why = cfg_why + '\nPassing (' + f'{npass}/16): ' + ', '.join(passed) + '.'
+    why = cfg_why + '\nPassing (' + f'{npass}/16): ' + (', '.join(passed) if passed else 'none') + '.'
     fig.text(0.02, 0.172, '\n'.join(textwrap.fill(x_, 62) for x_ in why.split('\n')),
              fontsize=6.2, color=TXT, va='top', linespacing=1.35)
     yy = 0.172
@@ -547,7 +562,8 @@ def render(cfg, full, wk, path, asof, errors, daily=None):
                           xytext=start, textcoords='data',
                           ha='left', va='top', fontsize=6.0, color=TXT, linespacing=1.35, zorder=12,
                           bbox=dict(boxstyle='round,pad=0.7,rounding_size=0.8', fc=PANEL, ec=CO, lw=0.9),
-                          arrowprops=dict(arrowstyle='-|>', color=CO, lw=0.7, mutation_scale=7, shrinkA=0, shrinkB=1.5,
+                          arrowprops=dict(arrowstyle='-|>', color=CO, lw=0.7, mutation_scale=7, shrinkA=0, shrinkB=(4 if ARROW_NEAR == 0 else 1.5),   # watchlist: tip stops just short of the candle
+                          
                                           connectionstyle=co.get('conn', 'arc3,rad=0')))
         fig.canvas.draw()
         inv = ax.transData.inverted()
@@ -578,7 +594,7 @@ def render(cfg, full, wk, path, asof, errors, daily=None):
             for xs in np.arange(0, n-wb, 1.0):
                 for ytop in np.linspace(y1-(y1-y0)*0.005, y0+hb+(y1-y0)*0.005, 100):
                     if not clear(xs, xs+wb, ytop-hb, ytop, 2, (y1-y0)*0.012): continue
-                    if arrow_hits(xs, xs+wb, ytop-hb, ytop, ax_, ay_, df, n): continue
+                    if arrow_hits(xs, xs+wb, ytop-hb, ytop, ax_, ay_, df, n, (xs+dx0, ytop-dyt)): continue
                     cx, cy_ = (xs+wb/2-ax_)/n, (ytop-hb/2-ay_)/(y1-y0)
                     d2 = cx*cx+cy_*cy_
                     if best is None or d2 < best[0]: best = (d2, xs, ytop)
@@ -588,7 +604,7 @@ def render(cfg, full, wk, path, asof, errors, daily=None):
                 ann.set_position((best[1]+dx0, best[2]-dyt)); fig.canvas.draw()
         bx0, bx1, by0, by1 = bbox_data()
         probs = box_problems(bx0, bx1, by0, by1, df, lv, cfg, ti, n, y0, y1)
-        hits = arrow_hits(bx0, bx1, by0, by1, idx[co['at'][0]], co['at'][1], df, n)
+        hits = arrow_hits(bx0, bx1, by0, by1, idx[co['at'][0]], co['at'][1], df, n, tuple(ann.xyann))
         if hits:
             probs.append('arrow crosses candles ' + ', '.join(hits[:4]))
         if probs:

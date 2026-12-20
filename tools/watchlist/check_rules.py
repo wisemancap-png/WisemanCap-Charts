@@ -8,6 +8,7 @@ def rows(p):
     r = list(csv.reader(open(p), delimiter=';')); h = r[0]; return h, r[1:]
 for e in results:
     sym, tf = e['symbol'], e['tf']; key = f'{sym} {tf}'; n += 1
+    if e.get('skipped'): n -= 1; continue          # e.g. ANT weekly: too few weeks, no chart by design
     png = os.path.join(work, 'out', e.get('png', '')) if e.get('png') else None
     if e.get('rc', 0) != 0 or not png or not os.path.exists(png): bad(key, 'chart image missing or draw failed'); continue
     sp = json.load(open(os.path.join(work, 'specs', f'{sym}_{tf.lower()}.json')))

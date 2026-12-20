@@ -24,21 +24,38 @@ def build_levels(t, s):
              (t.av_value(anchor), f"AVWAP from the {T.ds(anchor, 'Daily', t.year)} {akind}"),
              (t.av_value(r_anchor), f"AVWAP from the {T.ds(r_anchor, 'Daily', t.year)} {r_kind}")]
     levels = []; complete = True; secondary = []
+    t._bull = s['bias'] == 'BULLISH'
+    def extras_for(z, side):
+        return [(T.conf_txt(nm, v, z), nm) for v, nm in lines
+                if not np.isnan(v) and z['lo']*(1-0.0025) <= v <= z['hi']*(1+0.0025) and ((v >= c) if side == 'R' else (v <= c))]
     for side in ('R', 'S'):
         chosen = []; sec = []
         for z in T.candidate_levels(t, side, s):
             if len(sec) >= SECONDARY: break
-            if any(abs(z['price'] - x['price']) < min(0.6*a, 0.03*c) for x in chosen + sec): continue
+            if not z.get('test') and any(abs(z['price'] - x['price']) < min(0.6*a, 0.03*c) or (z['lo'] <= x['hi'] and z['hi'] >= x['lo'])
+                                         for x in chosen + sec if x['_z'].get('test')): continue
+            if not z.get('test') and any(abs(z['price'] - x['price']) < min(0.6*a, 0.03*c) for x in chosen + sec): continue
             if len(chosen) >= NEED[side]:   # Dec 19: two primary each side is the minimum; next ones go in a smaller row
                 reason, sh, _, ntouch = describe(t, z, side, [])
                 if ntouch == 0 and not z.get('recent'): continue
-                sec.append(dict(kind=side, price=z['price'], lo=z['lo'], hi=z['hi'], short=sh.split('; ')[0]))
+                sec.append(dict(kind=side, price=z['price'], lo=z['lo'], hi=z['hi'], short=sh.split('; ')[0], _z=z))
                 continue
-            extras = [(T.conf_txt(nm, v, z), nm) for v, nm in lines
-                      if not np.isnan(v) and z['lo']*(1-0.0025) <= v <= z['hi']*(1+0.0025) and ((v >= c) if side == 'R' else (v <= c))]
-            reason, sh, marks, ntouch = describe(t, z, side, extras)
+            reason, sh, marks, ntouch = describe(t, z, side, extras_for(z, side))
             if ntouch == 0 and not z.get('recent'): continue
-            chosen.append(dict(kind=side, price=z['price'], lo=z['lo'], hi=z['hi'], reason=reason, short=sh, marks=marks))
+            chosen.append(dict(kind=side, price=z['price'], lo=z['lo'], hi=z['hi'], reason=reason, short=sh, marks=marks, _z=z))
+        # Dec 20 (audit: a secondary level nearer than a primary one): the nearest levels are the primary ones,
+        # so R1, R2 ... and the secondary row run outward from the close with no level skipped
+        pool = sorted(chosen + sec, key=lambda x: abs(x['price'] - c))
+        chosen, sec = [], []
+        for x in pool:
+            z = x['_z']
+            if len(chosen) < NEED[side]:
+                if 'reason' not in x:
+                    reason, sh, marks, _ = describe(t, z, side, extras_for(z, side))
+                    x.update(reason=reason, short=sh, marks=marks)
+                chosen.append(x)
+            else:
+                sec.append(dict(kind=side, price=x['price'], lo=x['lo'], hi=x['hi'], short=x['short'].split('; ')[0], _z=z))
         if len(chosen) < NEED[side]:
             complete = False
             for p, why, sh in T.projection_levels(t, s, side, [x['price'] for x in chosen]):
@@ -50,6 +67,16 @@ def build_levels(t, s):
                 chosen.append(dict(kind=side, price=p, lo=lo, hi=hi, reason=reason, short=sh,
                                    marks=[[t.df.datetime[i].strftime('%Y-%m-%d'), k] for i, k in m]))
         chosen.sort(key=lambda x: abs(x['price']-c)); sec.sort(key=lambda x: abs(x['price']-c))
+        for l in chosen + sec:      # Dec 20 (audit: MELI S1, SPY): a zone stops at the close, never crosses it
+            z = l.pop('_z', None)
+            if (side == 'S' and l['hi'] > c) or (side == 'R' and l['lo'] < c):
+                # the zone shrinks to its own price on that side, so it never touches the close (SPY weekly)
+                if side == 'S': l['hi'] = round(l['price'], 2); l['lo'] = min(l['lo'], l['hi'])
+                else: l['lo'] = round(l['price'], 2); l['hi'] = max(l['hi'], l['lo'])
+                if z is not None and 'reason' in l:      # the reason must describe the zone as drawn
+                    z2 = dict(z, lo=l['lo'], hi=l['hi'], price=l['price'])
+                    reason, sh, marks, _ = describe(t, z2, side, extras_for(z2, side))
+                    l.update(reason=reason, short=sh, marks=marks)
         for k, l in enumerate(chosen + sec, 1): l['id'] = f'{side}{k}'
         levels += chosen; secondary += sec
     levels.sort(key=lambda x: -x['price'])
@@ -73,10 +100,14 @@ def describe(t, z, kind, extras):
     m = T.marks_for(t, z['lo'], z['hi'], z['price'])
     ups = [i for i, k in m if k == 'up']; dns = [i for i, k in m if k == 'down']
     src = sorted(z.get('src', []), key=lambda x: x[1])
-    parts, short = T.recent_parts(t, src, kind)
-    tp, ts = T.touch_parts(t, z, kind); parts += tp; short += ts
+    parts, short = T.recent_parts(t, src, kind, z)
+    named = [p for p, i, k in src]          # Dec 20 (audit): a touch already named as a level point is not listed again
+    tp, ts = T.touch_parts(t, z, kind, named); parts += tp; short += ts
     extras = [e for e in extras if e[1] not in short]
-    highs = [s for s in src if s[2] == 'high']; lows = [s for s in src if s[2] == 'low']
+    highs0 = [s for s in src if s[2] == 'high']; lows0 = [s for s in src if s[2] == 'low']
+    said = ' '.join(parts).lower()
+    def new(s): return not (t.d(s[1]).lower() in said and T.short_money(s[0]).lower() in said)   # same date and price already named
+    highs = [s for s in highs0 if new(s)]; lows = [s for s in lows0 if new(s)]
     if highs:
         parts.append(('Swing high ' if len(highs) == 1 else f'{len(highs)} swing highs, ') + _dates(t, [s[1] for s in highs]) +
                      ' (' + ', '.join(T.short_money(s[0]) for s in highs[-3:]) + ')')
@@ -85,11 +116,11 @@ def describe(t, z, kind, extras):
         parts.append(('Swing low ' if len(lows) == 1 else f'{len(lows)} swing lows, ') + _dates(t, [s[1] for s in lows]) +
                      ' (' + ', '.join(T.short_money(s[0]) for s in lows[-3:]) + ')')
         short.append(('swing low ' if len(lows) == 1 else f'{len(lows)} swing lows, last ') + t.d(lows[-1][1]))
-    if highs and lows:
+    if highs0 and lows0:
         parts.append('It has acted as both support and resistance')
-    elif highs and kind == 'S':
+    elif highs0 and kind == 'S':
         parts.append('Old resistance; price is now above it')
-    elif lows and kind == 'R':
+    elif lows0 and kind == 'R':
         parts.append('Old support; price is now below it')
     for e in extras:
         parts.append(e[0]); short.append(e[1])
@@ -104,6 +135,7 @@ def describe(t, z, kind, extras):
         reason = dc.textwrap.shorten(reason, dc.REASON_WRAP*T.REASON_LINES - 8, placeholder='.')
     while len('; '.join(short)) > dc.SHORT_MAX and len(short) > 1:   # drop whole items, never cut one mid-way
         short = short[:-1] if not any(x.startswith(('turned', 'held')) for x in short[:-1]) or len(short) <= 2 else short[:1] + short[2:]
+    short = list(dict.fromkeys(short))      # Dec 20 (audit): no item twice in the ladder
     sh = '; '.join(short)
     if len(sh) > dc.SHORT_MAX:
         sh = dc.textwrap.shorten(sh, dc.SHORT_MAX, placeholder='')
@@ -252,6 +284,8 @@ def main():
         T.write_csv(wk, os.path.join(a.work, 'data', f'{sym}_1week.csv'))
         for tf, full in (('Daily', d600), ('Weekly', wk)):
             if tf not in a.tf: continue
+            if tf == 'Weekly' and len(full) < 26:   # Dec 20: too few weeks (ANT listed Nov 19) - say so instead of failing
+                r_ = dict(symbol=sym, tf=tf, rc=0, skipped=f'only {len(full)} weeks of trading; no weekly chart yet'); print(json.dumps(r_), flush=True); results.append(r_); continue
             if os.path.exists(os.path.join(a.work, 'out', f'{sym}_{tf.lower()}.png')) and os.environ.get('SKIP_DONE'):
                 continue
             try:
